@@ -117,6 +117,12 @@
                `mvn test` works without a running Docker daemon. Run them with
                `-Pintegration` (see README). -->
           <excludedGroups>${surefire.excludedGroups}</excludedGroups>
+          <!-- Mockito must be attached as a java agent rather than
+               self-attaching: dynamic agent loading is removed in future JDKs,
+               so self-attach would break the suite outright. -->
+          <argLine>
+            -javaagent:${settings.localRepository}/org/mockito/mockito-core/${mockito.version}/mockito-core-${mockito.version}.jar
+          </argLine>
         </configuration>
       </plugin>
     </plugins>

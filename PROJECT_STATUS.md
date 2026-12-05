@@ -47,8 +47,7 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
 
 ### In progress
-- Remaining unit tests: metric parsing, API integration (Testcontainers, tagged
-  `requires-docker`).
+- API integration tests (Testcontainers, tagged `requires-docker`).
 - Docker Compose and CI.
 - Frontend application.
 
@@ -76,10 +75,14 @@ This file is updated at every implementation milestone. It distinguishes what is
     reader threads, which could discard bytes still buffered in the pipe and
     silently lose output. It now joins first and only force-closes as a
     fallback. (Found by `ProcessExecutorTest.streamsLinesToCallback`.)
+  - Mockito was self-attaching at test runtime, which JDKs are removing.
+    Surefire now attaches `mockito-core` as an explicit java agent.
 
 ## Test results
-- `mvn test` passes: **80 tests, 0 failures, 0 errors** (verified stable across
-  two consecutive runs).
+- `mvn test` passes: **113 tests, 0 failures, 0 errors** (verified stable across
+  consecutive runs; no Docker required).
+  - `DiffAnalyzerTest` — 17
+  - `ComparisonServiceTest` — 16 (scoring and every no-winner guard)
   - `TestOutputParserTest` — 13
   - `CommandSplitterTest` — 15 (security boundary: no shell interpretation)
   - `GitWorktreeServiceTest` — 14 (real temporary Git repositories)
