@@ -43,6 +43,8 @@ public interface ModelRunRepository extends JpaRepository<ModelRun, Long> {
     @Query("select count(r) from ModelRun r where r.status = :status")
     long countByStatus(@Param("status") RunStatus status);
 
+    List<ModelRun> findByStatus(RunStatus status);
+
     @Query("select r from ModelRun r join r.modelConfiguration mc where mc.modelIdentifier = :model order by r.completedAt desc")
     List<ModelRun> findByModelIdentifier(@Param("model") String model);
 

@@ -57,6 +57,8 @@ springdoc:
     tags-sorter: alpha
 
 modeltrial:
+  cors:
+    allowed-origins: ${MODELTRIAL_CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   execution:
     work-root: ${MODELTRIAL_WORK_ROOT:./.modeltrial/worktrees}
     allowed-repository-roots: ${MODELTRIAL_ALLOWED_REPO_ROOTS:}
