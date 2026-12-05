@@ -47,8 +47,8 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
 
 ### In progress
-- Remaining unit tests: `CommandSplitter`, `RepositoryValidator`,
-  timeout/cancellation, metric parsing, API integration (Testcontainers).
+- Remaining unit tests: timeout/cancellation, metric parsing, API integration
+  (Testcontainers, tagged `requires-docker`).
 - Docker Compose and CI.
 - Frontend application.
 
@@ -74,9 +74,11 @@ This file is updated at every implementation milestone. It distinguishes what is
     specific "does not exist" message.
 
 ## Test results
-- `mvn test` passes: **38 tests, 0 failures, 0 errors**.
+- `mvn test` passes: **66 tests, 0 failures, 0 errors**.
   - `TestOutputParserTest` — 13
+  - `CommandSplitterTest` — 15 (security boundary: no shell interpretation)
   - `GitWorktreeServiceTest` — 14 (real temporary Git repositories)
+  - `RepositoryValidatorTest` — 13 (path traversal and allow-list refusals)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
