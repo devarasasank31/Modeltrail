@@ -71,4 +71,18 @@ public abstract class ApiException extends RuntimeException {
             super(403, "FORBIDDEN", message);
         }
     }
+
+    /**
+     * Server-side failure whose message is safe to return to a client (it never
+     * embeds a command line, path outside the work root, or environment value).
+     */
+    public static class InternalException extends ApiException {
+        public InternalException(String code, String message) {
+            super(500, code, message);
+        }
+
+        public InternalException(String code, String message, Throwable cause) {
+            super(500, code, message, cause);
+        }
+    }
 }
