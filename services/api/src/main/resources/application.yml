@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: modeltrial-api
+  datasource:
+    url: ${MODELTRIAL_DB_URL:jdbc:postgresql://localhost:5432/modeltrial}
+    username: ${MODELTRIAL_DB_USER:modeltrial}
+    password: ${MODELTRIAL_DB_PASSWORD:modeltrial}
+    hikari:
+      maximum-pool-size: ${MODELTRIAL_DB_POOL_SIZE:10}
+      connection-timeout: 10000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${MODELTRIAL_SERVER_PORT:8080}
+  compression:
+    enabled: true
+  error:
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+modeltrial:
+  execution:
+    work-root: ${MODELTRIAL_WORK_ROOT:./.modeltrial/worktrees}
+    allowed-repository-roots: ${MODELTRIAL_ALLOWED_REPO_ROOTS:}
+    max-concurrent-runs: ${MODELTRIAL_MAX_CONCURRENT_RUNS:2}
+    default-timeout-ms: ${MODELTRIAL_DEFAULT_TIMEOUT_MS:900000}
+    validation-timeout-ms: ${MODELTRIAL_VALIDATION_TIMEOUT_MS:600000}
+    max-output-bytes: ${MODELTRIAL_MAX_OUTPUT_BYTES:5242880}
+    max-log-lines: ${MODELTRIAL_MAX_LOG_LINES:20000}
+    cleanup-worktrees: ${MODELTRIAL_CLEANUP_WORKTREES:true}
+    require-consent: ${MODELTRIAL_REQUIRE_CONSENT:true}
+  opencode:
+    executable: ${MODELTRIAL_OPENCODE_EXECUTABLE:opencode}
+    detect-timeout-ms: ${MODELTRIAL_OPENCODE_DETECT_TIMEOUT_MS:15000}
+  providers:
+    openai:
+      base-url: ${MODELTRIAL_OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${MODELTRIAL_OPENAI_API_KEY:}
+      timeout-ms: ${MODELTRIAL_OPENAI_TIMEOUT_MS:600000}
+
+logging:
+  level:
+    root: INFO
+    com.modeltrial: INFO
