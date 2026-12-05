@@ -43,8 +43,12 @@ foreach ($candidate in $mavenCandidates) {
 $apiDir = Join-Path $PSScriptRoot '..\services\api'
 Push-Location $apiDir
 try {
-    $goals = @()
-    if ($SkipTests) { $goals += '-DskipTests' }
+    # Some developer machines export MAVEN_OPTS=-DskipTests=true globally, which
+    # silently disables the suite. Force tests back on explicitly.
+    $goals = @('-DskipTests=false', '-Dmaven.test.skip=false')
+    if ($SkipTests) {
+        $goals = @('-DskipTests=true', '-Dmaven.test.skip=true')
+    }
     if ($Package) { $goals += 'package' } else { $goals += 'verify' }
     if ($Integration) { $goals += '-Pintegration' }
 

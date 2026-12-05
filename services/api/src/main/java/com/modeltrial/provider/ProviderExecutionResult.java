@@ -18,6 +18,9 @@ import java.util.Map;
  * @param outputTokens    output tokens reported by the provider, {@code null} if not reported
  * @param estimatedCostUsd provider-reported or price-derived cost, {@code null} if unknown
  * @param requiresManualCompletion whether the caller must wait for a human to finish
+ * @param patch           unified diff a text-only provider returned, to be applied
+ *                        with {@code git apply}; {@code null} when the provider
+ *                        edited the worktree itself
  */
 public record ProviderExecutionResult(
         Integer exitCode,
@@ -29,8 +32,17 @@ public record ProviderExecutionResult(
         Long inputTokens,
         Long outputTokens,
         Double estimatedCostUsd,
-        boolean requiresManualCompletion
+        boolean requiresManualCompletion,
+        String patch
 ) {
+
+    public ProviderExecutionResult(Integer exitCode, boolean timedOut, boolean cancelled,
+                                   String output, String errorOutput, String errorMessage,
+                                   Long inputTokens, Long outputTokens, Double estimatedCostUsd,
+                                   boolean requiresManualCompletion) {
+        this(exitCode, timedOut, cancelled, output, errorOutput, errorMessage,
+                inputTokens, outputTokens, estimatedCostUsd, requiresManualCompletion, null);
+    }
 
     public boolean isSuccess() {
         return !timedOut && !cancelled && errorMessage == null
