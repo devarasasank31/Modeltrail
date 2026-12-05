@@ -47,8 +47,8 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
 
 ### In progress
-- Remaining unit tests: timeout/cancellation, metric parsing, API integration
-  (Testcontainers, tagged `requires-docker`).
+- Remaining unit tests: metric parsing, API integration (Testcontainers, tagged
+  `requires-docker`).
 - Docker Compose and CI.
 - Frontend application.
 
@@ -72,12 +72,19 @@ This file is updated at every implementation milestone. It distinguishes what is
     remained under `.git/worktrees/`; `createWorktree` now prunes first.
   - An unknown base commit surfaced as a generic `GIT_ERROR` instead of the
     specific "does not exist" message.
+  - `ProcessExecutor` closed a child's output streams *before* joining the
+    reader threads, which could discard bytes still buffered in the pipe and
+    silently lose output. It now joins first and only force-closes as a
+    fallback. (Found by `ProcessExecutorTest.streamsLinesToCallback`.)
 
 ## Test results
-- `mvn test` passes: **66 tests, 0 failures, 0 errors**.
+- `mvn test` passes: **80 tests, 0 failures, 0 errors** (verified stable across
+  two consecutive runs).
   - `TestOutputParserTest` — 13
   - `CommandSplitterTest` — 15 (security boundary: no shell interpretation)
   - `GitWorktreeServiceTest` — 14 (real temporary Git repositories)
+  - `ProcessExecutorTest` — 14 (real child processes: timeout, cancellation,
+    output cap, environment isolation, argv fidelity)
   - `RepositoryValidatorTest` — 13 (path traversal and allow-list refusals)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4

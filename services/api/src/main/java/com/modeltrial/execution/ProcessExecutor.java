@@ -146,10 +146,21 @@ public class ProcessExecutor {
             process.waitFor(5, TimeUnit.SECONDS);
         }
 
-        stdoutPump.finish();
-        stderrPump.finish();
-        outThread.join(2000);
-        errThread.join(2000);
+        // The child has exited, so its stdout/stderr write ends are closed and
+        // each pump reaches EOF on its own. Join FIRST: closing the streams
+        // before the pumps have drained them can discard bytes still sitting in
+        // the pipe, which silently loses output. Force-close is only a fallback
+        // for a pump that never terminates.
+        outThread.join(5_000);
+        errThread.join(5_000);
+        if (outThread.isAlive()) {
+            stdoutPump.finish();
+        }
+        if (errThread.isAlive()) {
+            stderrPump.finish();
+        }
+        outThread.join(2_000);
+        errThread.join(2_000);
 
         Integer exitCode = process.isAlive() ? null : process.exitValue();
         long duration = System.currentTimeMillis() - start;
