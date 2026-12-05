@@ -1,0 +1,11 @@
+{
+  "name": "modeltrial-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tiny fixture repository used by ModelTrial integration tests. Deliberately dependency-free so the test suite never needs network access or a paid AI API.",
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "build": "node build.js",
+    "lint": "node lint.js"
+  }
+}

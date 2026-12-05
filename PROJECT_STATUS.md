@@ -26,29 +26,61 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Health endpoint (`GET /api/health`).
 - Experiment entity, service, validation, REST API with pagination and filtering.
 - Repository path validation and allow-listing (`RepositoryValidator`).
+- Process execution, worktree lifecycle, run orchestration, run log streaming.
+- Provider adapters (manual, OpenAI-compatible, OpenCode) and provider API.
+- Test output parsing, diff analysis, validation command execution.
+- Comparison engine, report export, dashboard statistics, security config.
+
+- Provider system: abstraction (`ModelProvider`), Manual, OpenAI-compatible and
+  OpenCode adapters, registry and `/api/providers` validation API.
+- Execution engine: shell-free `ProcessExecutor`, isolated Git worktrees,
+  `RunOrchestrator` with strict terminal states, `RunScheduler` with watchdog,
+  `RunService` (launch/cancel/retry/manual-complete), `RunLogService` with
+  per-line persistence and SSE fan-out, `RestartRecovery`.
+- Evaluation engine: `TestOutputParser` (JUnit XML / Maven / Gradle / Jest),
+  `DiffAnalyzer`, `ValidationExecutor`, `CommandSplitter`.
+- Run API: lifecycle endpoints, paged/searchable logs, SSE log stream, diff.
+- Comparison engine with documented weights and no-winner guards.
+- Reports: JSON and Markdown export with sanitised filenames.
+- Dashboard statistics computed from persisted data only.
+- Security configuration with documented threat model and CORS allow-list.
+- Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
 
 ### In progress
-- Provider system (abstraction, manual / OpenAI-compatible / OpenCode adapters).
-- Execution engine (worktrees, process execution, orchestration).
-- Evaluation engine (diff, test parsing, metrics, comparison).
-- Frontend application.
+- Remaining unit tests: `CommandSplitter`, `RepositoryValidator`,
+  timeout/cancellation, metric parsing, API integration (Testcontainers).
 - Docker Compose and CI.
+- Frontend application.
 
 ### Not started
-- Reports and export.
-- End-to-end tests.
+- Documentation set (README, ARCHITECTURE, API, SECURITY, EXECUTION_ENGINE,
+  BENCHMARK_METHODOLOGY, CONTRIBUTING).
+- End-to-end verification against a real fixture experiment.
 
 ### Blocked / limitations
 - Docker Desktop must be running for Testcontainers integration tests and for
   `docker compose up`. Unit tests do not require Docker.
 - No paid AI API key is required or used by the standard test suite.
+- The OpenCode provider requires the local `opencode` CLI to be authenticated
+  (`opencode auth`) before it can run; runs fail with a clear error otherwise.
 
 ## Known issues
-- None recorded yet.
+- None currently open. Fixed during development:
+  - `Matcher.find(int)` reset the search position, causing an infinite loop in
+    the JUnit XML multi-suite branch of `TestOutputParser`.
+  - Re-creating a worktree for the same run id failed because stale metadata
+    remained under `.git/worktrees/`; `createWorktree` now prunes first.
+  - An unknown base commit surfaced as a generic `GIT_ERROR` instead of the
+    specific "does not exist" message.
 
 ## Test results
-- `mvn compile` passes.
-- Unit/integration test results are recorded here as they land.
+- `mvn test` passes: **38 tests, 0 failures, 0 errors**.
+  - `TestOutputParserTest` — 13
+  - `GitWorktreeServiceTest` — 14 (real temporary Git repositories)
+  - `OpenAiCompatibleProviderTest` — 7
+  - `OpenCodeProviderEventParsingTest` — 4
+- Fixture verified by direct execution: tests exit 1 on the seeded bug
+  (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 
 ## Remaining tasks
 See `IMPLEMENTATION_PLAN.md` milestones M1–M7.

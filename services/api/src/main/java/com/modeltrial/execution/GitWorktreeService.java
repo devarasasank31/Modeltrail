@@ -59,8 +59,11 @@ public class GitWorktreeService {
             if (!COMMIT_SHA.matcher(commit).matches()) {
                 throw ApiException.badRequest("The base commit is not a valid commit hash.");
             }
-            String resolved = git(repository, "rev-parse", "--verify", commit + "^{commit}");
-            if (!COMMIT_SHA.matcher(resolved).matches()) {
+            // gitOrNull (not git): an unknown hash must produce the specific
+            // "does not exist" error below, not a generic GIT_ERROR.
+            String resolved = gitOrNull(repository, "rev-parse", "--verify",
+                    commit + "^{commit}");
+            if (resolved == null || !COMMIT_SHA.matcher(resolved).matches()) {
                 throw ApiException.badRequest(
                         "The base commit does not exist in this repository.");
             }
@@ -108,6 +111,11 @@ public class GitWorktreeService {
 
         Path worktree = root.resolve("run-" + runId);
         deleteRecursivelyIfPresent(worktree);
+
+        // Removing the directory alone leaves stale metadata under
+        // .git/worktrees/, which makes the next `worktree add` fail with
+        // "already exists". Prune first so re-running the same run id works.
+        runGitOrNull(repository, "worktree", "prune");
 
         // Detached HEAD at the exact base commit: identical starting point for
         // every model, and no branch in the user's repo is created or moved.
