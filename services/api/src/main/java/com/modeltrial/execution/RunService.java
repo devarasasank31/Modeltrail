@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.modeltrial.api.ApiException;
 import com.modeltrial.domain.Experiment;
@@ -131,16 +133,8 @@ public class RunService {
                     ? configuration.getExecutionTimeoutMs()
                     : experiment.getMaxExecutionTimeMs();
             final long runTimeout = timeout;
-            boolean accepted = scheduler.submit(queued.getId(), runTimeout, () -> {
-                orchestrator.execute(queued.getId());
-                return null;
-            });
-            if (!accepted) {
-                queued.setStatus(RunStatus.FAILED);
-                queued.setErrorMessage("The execution scheduler is shutting down.");
-                queued.setCompletedAt(Instant.now());
-                runRepository.save(queued);
-            }
+            submitAfterCommit(queued.getId(), runTimeout,
+                    () -> orchestrator.execute(queued.getId()));
         }
         return created;
     }
@@ -211,10 +205,8 @@ public class RunService {
                 ? source.getModelConfiguration().getExecutionTimeoutMs()
                 : experiment.getMaxExecutionTimeMs();
         final long retryTimeout = timeout;
-        scheduler.submit(queuedRetry.getId(), retryTimeout, () -> {
-            orchestrator.execute(queuedRetry.getId());
-            return null;
-        });
+        submitAfterCommit(queuedRetry.getId(), retryTimeout,
+                () -> orchestrator.execute(queuedRetry.getId()));
         return queuedRetry;
     }
 
@@ -251,10 +243,8 @@ public class RunService {
         runRepository.save(run);
 
         Experiment experiment = run.getExperiment();
-        scheduler.submit(run.getId(), experiment.getMaxExecutionTimeMs(), () -> {
-            orchestrator.executeManualValidation(run.getId());
-            return null;
-        });
+        submitAfterCommit(run.getId(), experiment.getMaxExecutionTimeMs(),
+                () -> orchestrator.executeManualValidation(run.getId()));
         return run;
     }
 
@@ -262,6 +252,63 @@ public class RunService {
         return runRepository.findById(runId)
                 .orElseThrow(() -> ApiException.notFound(
                         "Run " + runId + " does not exist."));
+    }
+
+    /**
+     * Hands a run to the execution scheduler once the current transaction has
+     * committed.
+     *
+     * <p>Every caller is a transactional method that has just written the run
+     * row (and, for manual completion, the status change authorising the
+     * work). The orchestrator reads through its own connection, so an eager
+     * submission could reach it before that commit landed: it found no such
+     * run, logged "run N no longer exists; skipping execution" and returned,
+     * leaving the run QUEUED forever. That is exactly what the first
+     * end-to-end experiment hit -- both launched runs stalled with no
+     * worktree, while every unit and integration test stayed green because
+     * none of them started an execution. Deferring to after commit means the
+     * row is always visible before anyone is told to execute it. With no
+     * transaction active there is nothing to wait for, so it submits at
+     * once.</p>
+     */
+    private void submitAfterCommit(Long runId, long timeoutMs, Runnable body) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            submitNow(runId, timeoutMs, body);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        submitNow(runId, timeoutMs, body);
+                    }
+                });
+    }
+
+    /** Performs the actual submission and handles a pool that is shutting down. */
+    private void submitNow(Long runId, long timeoutMs, Runnable body) {
+        boolean accepted = scheduler.submit(runId, timeoutMs, () -> {
+            body.run();
+            return null;
+        });
+        if (!accepted) {
+            rejectRun(runId);
+        }
+    }
+
+    /**
+     * Marks a run the scheduler refused as failed.
+     *
+     * <p>Called after commit, so it reads and writes through the repository's
+     * own transaction rather than the caller's, which no longer exists.</p>
+     */
+    private void rejectRun(Long runId) {
+        runRepository.findById(runId).ifPresent(run -> {
+            run.setStatus(RunStatus.FAILED);
+            run.setErrorMessage("The execution scheduler is shutting down.");
+            run.setCompletedAt(Instant.now());
+            runRepository.save(run);
+        });
     }
 
     private int nextAttempt(Long configurationId) {

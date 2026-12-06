@@ -179,6 +179,15 @@ This file is updated at every implementation milestone. It distinguishes what is
     `ModelRunRepository` now declares `@EntityGraph` on
     `findByExperimentIdOrderByIdAsc` and an overridden `findById`, so the list,
     single-run and lifecycle reads all fetch their associations up front.
+  - Launched runs stalled in `QUEUED` forever: `RunService.launch` handed the
+    run to the execution scheduler from *inside* its own transaction, so the
+    orchestrator's separate connection raced the commit, found no row, logged
+    "run N no longer exists; skipping execution" and returned. `retry` and
+    `completeManual` submitted the same way; all three now defer submission to
+    an `afterCommit` synchronization (with a fallback when no transaction is
+    active), and a scheduler that refuses the run marks it failed after the
+    commit. Pinned by `RunServiceTest`, which drives the commit hooks
+    directly and asserts nothing was submitted before them.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
@@ -195,12 +204,14 @@ This file is updated at every implementation milestone. It distinguishes what is
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
-- `mvn verify -Pintegration` passes: **142 tests, 0 failures, 0 errors**
-  (119 unit + 23 integration; requires Docker for Testcontainers).
+- `mvn verify -Pintegration` passes: **145 tests, 0 failures, 0 errors**
+  (122 unit + 23 integration; requires Docker for Testcontainers).
   - `ApiIntegrationTest` — 23 (real HTTP against a real PostgreSQL container:
     envelope and error codes for every failure mode, allow-list refusals,
     pagination limits, report/comparison guards, export filenames, 415
     media-type refusal, run reads with runs present, health and OpenAPI)
+  - `RunServiceTest` — 3 (launch/retry submission is deferred to after the
+    transaction commits, a refused submission fails the run)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
   (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 
