@@ -89,22 +89,7 @@ public class ProcessExecutor {
         // Start from a minimal, deterministic environment rather than inheriting
         // the host one: this keeps secrets out of child processes by default.
         builder.environment().clear();
-        builder.environment().put("PATH", defaultPath());
-        builder.environment().put("HOME", System.getProperty("user.home"));
-        builder.environment().put("LANG", "C.UTF-8");
-        builder.environment().put("SYSTEMROOT", System.getenv("SYSTEMROOT"));
-        builder.environment().put("COMSPEC", System.getenv("COMSPEC"));
-        builder.environment().put("TEMP", System.getenv("TEMP"));
-        builder.environment().put("TMP", System.getenv("TMP"));
-        if (env != null) {
-            for (String name : env) {
-                if (name == null || name.isBlank()) continue;
-                String value = System.getenv(name);
-                if (value != null) {
-                    builder.environment().put(name, value);
-                }
-            }
-        }
+        builder.environment().putAll(childEnvironment(env));
 
         long start = System.currentTimeMillis();
         Process process = builder.start();
@@ -197,6 +182,41 @@ public class ProcessExecutor {
     private static String defaultPath() {
         String path = System.getenv("PATH");
         return path == null ? "/usr/local/bin:/usr/bin:/bin" : path;
+    }
+
+    /**
+     * Builds the minimal child environment. Only non-null values are included:
+     * the JDK rejects null environment values with a NullPointerException, and
+     * variables such as SYSTEMROOT/COMSPEC do not exist on Linux.
+     */
+    static java.util.Map<String, String> childEnvironment(List<String> env) {
+        java.util.Map<String, String> result = new java.util.LinkedHashMap<>();
+        result.put("PATH", defaultPath());
+        result.put("HOME", System.getProperty("user.home"));
+        result.put("LANG", "C.UTF-8");
+        // Windows needs these to start cmd.exe; they are absent on Linux.
+        copyIfPresent(result, "SYSTEMROOT");
+        copyIfPresent(result, "COMSPEC");
+        copyIfPresent(result, "TEMP");
+        copyIfPresent(result, "TMP");
+        if (env != null) {
+            for (String name : env) {
+                if (name == null || name.isBlank()) continue;
+                String value = System.getenv(name);
+                if (value != null) {
+                    result.put(name, value);
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Copies a host variable only when it exists; a null value is rejected by the JDK. */
+    private static void copyIfPresent(java.util.Map<String, String> environment, String name) {
+        String value = System.getenv(name);
+        if (value != null) {
+            environment.put(name, value);
+        }
     }
 
     /** Reads one stream on a background thread, bounding memory use. */

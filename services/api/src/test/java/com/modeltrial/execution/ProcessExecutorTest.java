@@ -228,6 +228,22 @@ class ProcessExecutorTest {
     }
 
     @Test
+    @DisplayName("child environment never contains null keys or values")
+    void childEnvironmentHasNoNulls() {
+        // Regression: the JDK rejects null environment values with a
+        // NullPointerException on Linux, where SYSTEMROOT/COMSPEC/TEMP/TMP
+        // are not set. Only existing variables may be copied through.
+        java.util.Map<String, String> env = ProcessExecutor.childEnvironment(
+                List.of("PATH", "SYSTEMROOT", "COMSPEC", "TEMP", "TMP", "", " "));
+        assertThat(env).isNotEmpty();
+        env.forEach((key, value) -> {
+            assertThat(key).as("key").isNotNull();
+            assertThat(value).as("value for key %s", key).isNotNull();
+        });
+        assertThat(env).containsKeys("PATH", "HOME", "LANG");
+    }
+
+    @Test
     @DisplayName("a working directory outside the cwd is honoured")
     void workingDirectoryIsHonoured() throws Exception {
         Files.writeString(tempDir.resolve("marker.txt"), "here");

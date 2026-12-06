@@ -99,6 +99,17 @@ This file is updated at every implementation milestone. It distinguishes what is
     reader threads, which could discard bytes still buffered in the pipe and
     silently lose output. It now joins first and only force-closes as a
     fallback. (Found by `ProcessExecutorTest.streamsLinesToCallback`.)
+  - `ProcessExecutor` unconditionally put `SYSTEMROOT`/`COMSPEC`/`TEMP`/`TMP`
+    from `System.getenv(...)` into the child environment. On Linux those
+    variables are unset and `System.getenv` returns `null`, and the JDK rejects
+    a null environment value (`NullPointerException` at
+    `ProcessEnvironment.validateValue`), so **every child-process launch failed
+    on Linux**. Only variables that actually exist are copied through now
+    (`childEnvironment` / `copyIfPresent`). Windows tolerated the nulls, so
+    this only surfaced on the Linux CI runner and would have broken every
+    validation command in the Linux Docker image. This was the root cause of
+    the GitHub Actions failure `Tests run: 124, Failures: 1, Errors: 12` in
+    `ProcessExecutorTest`; CI is a production bug detector.
   - Mockito was self-attaching at test runtime, which JDKs are removing.
     Surefire now attaches `mockito-core` as an explicit java agent.
   - `ExperimentRepository.search` bound a nullable `Instant` inside
@@ -200,29 +211,29 @@ This file is updated at every implementation milestone. It distinguishes what is
     code.
 
 ## Test results
-- `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
+- `mvn test` passes: **125 tests, 0 failures, 0 errors** (verified stable across
   consecutive runs; no Docker required).
   - `DiffAnalyzerTest` — 17
   - `ComparisonServiceTest` — 16 (scoring and every no-winner guard)
   - `TestOutputParserTest` — 13
   - `CommandSplitterTest` — 15 (security boundary: no shell interpretation)
   - `GitWorktreeServiceTest` — 14 (real temporary Git repositories)
-  - `ProcessExecutorTest` — 14 (real child processes: timeout, cancellation,
-    output cap, environment isolation, argv fidelity)
+  - `ProcessExecutorTest` - 15 (real child processes: timeout, cancellation,
+    output cap, environment isolation, argv fidelity, no null env values)
   - `RepositoryValidatorTest` — 13 (path traversal and allow-list refusals)
   - `ExperimentServiceTest` — 6 (configuration reconciliation on update,
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
-- `mvn verify -Pintegration` passes: **147 tests, 0 failures, 0 errors**
-  (124 unit + 23 integration; requires Docker for Testcontainers).
-  - `ApiIntegrationTest` — 23 (real HTTP against a real PostgreSQL container:
+- `mvn verify -Pintegration` passes: **148 tests, 0 failures, 0 errors**
+  (125 unit + 23 integration; requires Docker for Testcontainers).
+  - `ApiIntegrationTest` - 23 (real HTTP against a real PostgreSQL container:
     envelope and error codes for every failure mode, allow-list refusals,
     pagination limits, report/comparison guards, export filenames, 415
     media-type refusal, run reads with runs present, health and OpenAPI)
-  - `RunServiceTest` — 3 (launch/retry submission is deferred to after the
+  - `RunServiceTest` - 3 (launch/retry submission is deferred to after the
     transaction commits, a refused submission fails the run)
-  - `RunOrchestratorManualHandoffTest` — 2 (a run waiting for its operator
+  - `RunOrchestratorManualHandoffTest` - 2 (a run waiting for its operator
     keeps its worktree and log listeners; terminal runs still clean up —
     verified to fail against the pre-fix code)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
