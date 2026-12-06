@@ -68,23 +68,68 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
   return qs ? `${url}?${qs}` : url;
 }
 
-async function readEnvelope<T>(response: Response): Promise<T> {
-  if (response.status === 204) {
-    return undefined as T;
+/**
+ * Build the request and perform it, translating a network-level failure into
+ * {@link NetworkError}. Shared by every caller so header construction, query
+ * building and abort handling exist in exactly one place.
+ */
+async function fetchResponse(path: string, options: RequestOptions): Promise<Response> {
+  const { method = 'GET', body, signal, query, headers = {} } = options;
+
+  const init: RequestInit = {
+    method,
+    signal,
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
+    },
+  };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
   }
+
+  try {
+    return await fetch(buildUrl(path, query), init);
+  } catch (cause) {
+    if (cause instanceof DOMException && cause.name === 'AbortError') {
+      throw cause;
+    }
+    throw new NetworkError(
+      'Could not reach the ModelTrial API. Is the backend running on this origin?',
+    );
+  }
+}
+
+/**
+ * Parse a response body as an envelope, or `undefined` when there is nothing
+ * to parse: a 204, an empty body, or a non-JSON page from a proxy or an
+ * erroring web server.
+ */
+async function readPayload<T>(response: Response): Promise<Envelope<T> | undefined> {
+  if (response.status === 204) return undefined;
 
   const raw = await response.text();
-  let payload: Envelope<T> | undefined;
-  if (raw.length > 0) {
-    try {
-      payload = JSON.parse(raw) as Envelope<T>;
-    } catch {
-      payload = undefined;
-    }
+  if (raw.length === 0) return undefined;
+  try {
+    return JSON.parse(raw) as Envelope<T>;
+  } catch {
+    return undefined;
   }
+}
 
-  // The server always speaks the envelope; anything else means a proxy or a
-  // server error page is in the way, and saying so beats a blank screen.
+/**
+ * Validate a parsed envelope and return it, or throw the {@link ApiError} the
+ * pages expect.
+ *
+ * <p>Every failure path funnels through here — a single-resource call and a
+ * list call must not disagree about what a broken response means. The two
+ * fallback codes are deliberate: `UNEXPECTED_RESPONSE` when the body is not an
+ * envelope at all (a proxy error page, a truncated response), `UNKNOWN_ERROR`
+ * when it is an envelope that reports failure without carrying an error
+ * object.</p>
+ */
+function unwrapEnvelope<T>(response: Response, payload: Envelope<T> | undefined): Envelope<T> {
   if (!payload) {
     throw new ApiError(
       {
@@ -110,7 +155,15 @@ async function readEnvelope<T>(response: Response): Promise<T> {
     );
   }
 
-  return payload.data as T;
+  return payload;
+}
+
+async function readEnvelope<T>(response: Response): Promise<T> {
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  return unwrapEnvelope(response, await readPayload<T>(response)).data as T;
 }
 
 /**
@@ -119,34 +172,7 @@ async function readEnvelope<T>(response: Response): Promise<T> {
  * {@link NetworkError} when the request never reached the server.
  */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, signal, query, headers = {} } = options;
-
-  const init: RequestInit = {
-    method,
-    signal,
-    headers: {
-      Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...headers,
-    },
-  };
-  if (body !== undefined) {
-    init.body = JSON.stringify(body);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, query), init);
-  } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'AbortError') {
-      throw cause;
-    }
-    throw new NetworkError(
-      'Could not reach the ModelTrial API. Is the backend running on this origin?',
-    );
-  }
-
-  return readEnvelope<T>(response);
+  return readEnvelope<T>(await fetchResponse(path, options));
 }
 
 /**
@@ -157,69 +183,12 @@ export async function requestPage<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<{ items: T[]; page?: PageMeta }> {
-  const { method = 'GET', body, signal, query, headers = {} } = options;
-
-  const init: RequestInit = {
-    method,
-    signal,
-    headers: {
-      Accept: 'application/json',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...headers,
-    },
-  };
-  if (body !== undefined) {
-    init.body = JSON.stringify(body);
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, query), init);
-  } catch (cause) {
-    if (cause instanceof DOMException && cause.name === 'AbortError') {
-      throw cause;
-    }
-    throw new NetworkError(
-      'Could not reach the ModelTrial API. Is the backend running on this origin?',
-    );
-  }
-
+  const response = await fetchResponse(path, options);
   if (response.status === 204) {
     return { items: [] };
   }
 
-  const raw = await response.text();
-  let payload: Envelope<T[]> | undefined;
-  if (raw.length > 0) {
-    try {
-      payload = JSON.parse(raw) as Envelope<T[]>;
-    } catch {
-      payload = undefined;
-    }
-  }
-
-  if (!payload) {
-    throw new ApiError(
-      {
-        code: 'UNEXPECTED_RESPONSE',
-        message: `The server returned ${response.status} without a parseable body.`,
-        path: response.url,
-      },
-      response.status,
-    );
-  }
-
-  if (!response.ok || payload.success === false) {
-    throw new ApiError(
-      payload.error ?? {
-        code: 'UNKNOWN_ERROR',
-        message: `Request failed with status ${response.status}.`,
-        path: response.url,
-      },
-      response.status,
-    );
-  }
-
+  const payload = unwrapEnvelope(response, await readPayload<T[]>(response));
   return { items: payload.data ?? [], page: payload.meta?.page };
 }
 
@@ -237,13 +206,9 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
   }
 
   if (!response.ok) {
-    const raw = await response.text();
-    let payload: Envelope<unknown> | undefined;
-    try {
-      payload = JSON.parse(raw) as Envelope<unknown>;
-    } catch {
-      payload = undefined;
-    }
+    // The body may be the API's error envelope, or nothing at all (a proxy
+    // 502 page). Either way the caller gets a typed error, never a raw Response.
+    const payload = await readPayload<unknown>(response);
     throw new ApiError(
       payload?.error ?? {
         code: 'DOWNLOAD_FAILED',

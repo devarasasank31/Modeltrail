@@ -59,12 +59,14 @@ This file is updated at every implementation milestone. It distinguishes what is
   with `MALFORMED_REQUEST`.
 - Frontend application (`apps/web`): React 18 + TypeScript (strict,
   `noUncheckedIndexedAccess`) + Vite 5. Typed API client mirroring the Java
-  DTOs, app shell with health pill and theme control, dashboard, experiment
-  list, four-step creation wizard, experiment detail (configuration / runs /
-  comparison / report tabs), live run view with SSE log stream, diff viewer
-  and run actions, provider catalogue with server-side validation. Verified by
-  `npm run build` (48 modules, 225.61 kB / 69.37 kB gzip) and by a per-commit
-  stage check proving each frontend commit type-checks on its own.
+  DTOs, with a single shared envelope-parsing and error-translation path for
+  single-resource, list and download calls. App shell with health pill and
+  theme control, dashboard, experiment list, four-step creation wizard,
+  experiment detail (configuration / runs / comparison / report tabs), live
+  run view with SSE log stream, diff viewer and run actions, provider
+  catalogue with server-side validation. Verified by `npm run build`
+  (48 modules, 224.97 kB / 69.33 kB gzip) and by a per-commit stage check
+  proving each frontend commit type-checks on its own.
 - Documentation set: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,
   `docs/SECURITY.md`, `docs/EXECUTION_ENGINE.md`,
   `docs/BENCHMARK_METHODOLOGY.md`, `docs/CONTRIBUTING.md`. Scoring numbers and
