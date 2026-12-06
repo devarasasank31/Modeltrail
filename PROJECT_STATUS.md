@@ -49,9 +49,15 @@ This file is updated at every implementation milestone. It distinguishes what is
   container (Testcontainers, tagged `requires-docker`), covering the response
   envelope, error codes, allow-list refusals, pagination, report and comparison
   guards, provider validation and health/OpenAPI.
+- Docker Compose stack (PostgreSQL + API, loopback-only binding, non-root
+  image, health checks) and a three-job GitHub Actions workflow: unit tests,
+  integration tests, and a real `docker compose up` health probe.
+- Runtime verification of the containerised stack: `/api/health`,
+  `/api/experiments`, `/api/providers`, `/api/dashboard/stats` and `/api-docs`
+  all answer 200 through the envelope, and `?status=NOT_A_STATUS` answers 400
+  with `MALFORMED_REQUEST`.
 
 ### In progress
-- CI workflow.
 - Frontend application.
 
 ### Not started
