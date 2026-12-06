@@ -45,7 +45,7 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Dashboard statistics computed from persisted data only.
 - Security configuration with documented threat model and CORS allow-list.
 - Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
-- API integration tests: 21 end-to-end HTTP tests against a real PostgreSQL
+- API integration tests: 22 end-to-end HTTP tests against a real PostgreSQL
   container (Testcontainers, tagged `requires-docker`), covering the response
   envelope, error codes, allow-list refusals, pagination, report and comparison
   guards, provider validation and health/OpenAPI.
@@ -56,14 +56,25 @@ This file is updated at every implementation milestone. It distinguishes what is
   `/api/experiments`, `/api/providers`, `/api/dashboard/stats` and `/api-docs`
   all answer 200 through the envelope, and `?status=NOT_A_STATUS` answers 400
   with `MALFORMED_REQUEST`.
+- Frontend application (`apps/web`): React 18 + TypeScript (strict,
+  `noUncheckedIndexedAccess`) + Vite 5. Typed API client mirroring the Java
+  DTOs, app shell with health pill and theme control, dashboard, experiment
+  list, four-step creation wizard, experiment detail (configuration / runs /
+  comparison / report tabs), live run view with SSE log stream, diff viewer
+  and run actions, provider catalogue with server-side validation. Verified by
+  `npm run build` (48 modules, 225.61 kB / 69.37 kB gzip) and by a per-commit
+  stage check proving each frontend commit type-checks on its own.
+- Documentation set: `README.md`, `docs/ARCHITECTURE.md`, `docs/API.md`,
+  `docs/SECURITY.md`, `docs/EXECUTION_ENGINE.md`,
+  `docs/BENCHMARK_METHODOLOGY.md`, `docs/CONTRIBUTING.md`. Scoring numbers and
+  winner guards in the docs were checked against `ComparisonService`; API
+  error codes against `GlobalExceptionHandler`.
 
 ### In progress
-- Frontend application.
+- End-to-end verification against a real fixture experiment.
 
 ### Not started
-- Documentation set (README, ARCHITECTURE, API, SECURITY, EXECUTION_ENGINE,
-  BENCHMARK_METHODOLOGY, CONTRIBUTING).
-- End-to-end verification against a real fixture experiment.
+- (none)
 
 ### Blocked / limitations
 - Docker Desktop must be running for Testcontainers integration tests and for
@@ -135,6 +146,11 @@ This file is updated at every implementation milestone. It distinguishes what is
     and took `/api/health` down with it. It is now resolved through
     `ObjectProvider`, and `pom.xml` runs `build-info` so the normal build
     reports the real version.
+  - A request with an unconsumed `Content-Type` (`application/xml` on a
+    JSON-only API) fell through to the last-resort handler and returned 500
+    `INTERNAL_ERROR`, blaming the server for the caller's mistake.
+    `GlobalExceptionHandler` now maps `HttpMediaTypeNotSupportedException` to
+    415 `UNSUPPORTED_MEDIA_TYPE`, echoing the caller's media type back.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
@@ -151,12 +167,12 @@ This file is updated at every implementation milestone. It distinguishes what is
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
-- `mvn verify -Pintegration` passes: **140 tests, 0 failures, 0 errors**
-  (119 unit + 21 integration; requires Docker for Testcontainers).
-  - `ApiIntegrationTest` — 21 (real HTTP against a real PostgreSQL container:
+- `mvn verify -Pintegration` passes: **141 tests, 0 failures, 0 errors**
+  (119 unit + 22 integration; requires Docker for Testcontainers).
+  - `ApiIntegrationTest` — 22 (real HTTP against a real PostgreSQL container:
     envelope and error codes for every failure mode, allow-list refusals,
-    pagination limits, report/comparison guards, export filenames, health and
-    OpenAPI)
+    pagination limits, report/comparison guards, export filenames, 415
+    media-type refusal, health and OpenAPI)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
   (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 

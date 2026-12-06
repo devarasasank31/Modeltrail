@@ -376,6 +376,27 @@ class ApiIntegrationTest {
     }
 
     @Test
+    @DisplayName("an unsupported media type is a 415 in the shared envelope")
+    void unsupportedMediaTypeUsesTheEnvelope() throws Exception {
+        // Content the API cannot consume is the caller's mistake, not a server
+        // fault: it must answer 415 with the envelope, not fall through to the
+        // last-resort handler's 500 INTERNAL_ERROR.
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_XML);
+        ResponseEntity<String> response = rest.exchange("/api/experiments",
+                HttpMethod.POST,
+                new HttpEntity<>("<?xml version=\"1.0\"?><experiment/>", headers),
+                String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        JsonNode error = errorEnvelope(response);
+        assertThat(error.get("code").asText()).isEqualTo("UNSUPPORTED_MEDIA_TYPE");
+        assertThat(error.get("message").asText()).contains("application/xml");
+        assertThat(error.get("path").asText()).isEqualTo("/api/experiments");
+        assertThat(response.getBody()).doesNotContain("Exception");
+    }
+
+    @Test
     @DisplayName("a repository outside the allow-list is refused")
     void repositoryOutsideAllowListIsRefused() throws Exception {
         // A real directory with a real .git, but outside the allow-listed root:

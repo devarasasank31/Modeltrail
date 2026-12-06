@@ -6,9 +6,11 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -79,6 +81,26 @@ public class GlobalExceptionHandler {
             HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         return respond(405, "METHOD_NOT_ALLOWED",
                 "Method " + ex.getMethod() + " is not supported for this endpoint.", request);
+    }
+
+    /**
+     * A body whose declared media type no endpoint consumes (for example
+     * {@code application/xml} on a JSON-only API).
+     *
+     * <p>Without this handler the exception fell through to {@link #handleUnexpected}
+     * and came back as a 500, telling the caller the server was broken when in fact
+     * the request was simply not understood. The media type is echoed back because
+     * it arrived in the request header -- it is caller-supplied data, not server
+     * state, so it is safe to repeat and useful for fixing the call.</p>
+     */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
+            HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        MediaType sent = ex.getContentType();
+        String message = sent == null
+                ? "The request media type is not supported by this endpoint."
+                : "Media type '" + sent + "' is not supported by this endpoint.";
+        return respond(415, "UNSUPPORTED_MEDIA_TYPE", message, request);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

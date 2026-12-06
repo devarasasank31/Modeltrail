@@ -38,6 +38,7 @@ document at `/api-docs`.
 | `404` | Resource does not exist |
 | `405` | The HTTP method is not supported on this endpoint |
 | `409` | Conflicting state (for example launching a non-draft experiment) |
+| `415` | The request's `Content-Type` is not one this endpoint consumes |
 | `500` | Unexpected server error — reported without a stack trace |
 
 ### Error codes
@@ -54,6 +55,7 @@ may change.
 | `NOT_FOUND` | 404 | No such experiment, run or report |
 | `METHOD_NOT_ALLOWED` | 405 | Unsupported HTTP method |
 | `CONFLICT` | 409 | Duplicate experiment name, or an operation the current status forbids |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | The request's `Content-Type` is not consumed by this endpoint |
 | `INTERNAL_ERROR` | 500 | Unexpected failure; the cause is logged server-side only |
 
 `UNEXPECTED_RESPONSE`, `UNKNOWN_ERROR` and `DOWNLOAD_FAILED` are produced by the
