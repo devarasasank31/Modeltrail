@@ -1,8 +1,10 @@
 package com.modeltrial.experiment;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -133,8 +135,58 @@ public class ExperimentService {
         target.setMaxOutputBytes(source.getMaxOutputBytes());
         target.setExecutionConsent(source.isExecutionConsent());
 
-        target.getModelConfigurations().clear();
-        source.getModelConfigurations().forEach(target::addModelConfiguration);
+        applyConfigurations(target, source.getModelConfigurations());
+    }
+
+    /**
+     * Reconciles the model configurations of an experiment with the ones just
+     * submitted, instead of dropping and recreating the whole collection.
+     *
+     * <p>Clearing the collection and re-adding fresh entities looks equivalent,
+     * but it is not. {@code model_configurations} is unique on
+     * {@code (experiment_id, provider, model_identifier)}, and Hibernate flushes
+     * inserts before orphan removals — so re-saving an experiment with unchanged
+     * configurations inserted the "new" row while the old one was still there
+     * and failed with a unique-constraint violation on
+     * {@code PUT /api/experiments/{id}}. Worse, {@code model_runs} references
+     * {@code model_configuration_id} with {@code ON DELETE CASCADE}, so dropping
+     * and recreating a configuration would have silently deleted every run,
+     * metric and log recorded against it.</p>
+     *
+     * <p>Matching on the same lower-cased {@code provider/modelIdentifier} key
+     * that {@link #validateModelConfigurations(List)} de-duplicates on means
+     * each submitted configuration either updates an existing row (keeping its
+     * id, and therefore its runs) or is genuinely new. A configuration left
+     * unmatched was removed from the request, and deleting it still cascades to
+     * its runs — the schema's declared behaviour, now reached deliberately
+     * rather than by accident.</p>
+     */
+    private void applyConfigurations(Experiment target, List<ModelConfiguration> incoming) {
+        Map<String, ModelConfiguration> unmatched = new LinkedHashMap<>();
+        for (ModelConfiguration existing : target.getModelConfigurations()) {
+            unmatched.put(key(existing), existing);
+        }
+
+        for (ModelConfiguration candidate : incoming) {
+            ModelConfiguration retained = unmatched.remove(key(candidate));
+            if (retained == null) {
+                target.addModelConfiguration(candidate);
+                continue;
+            }
+            retained.setDisplayName(candidate.getDisplayName());
+            retained.setExecutionTimeoutMs(candidate.getExecutionTimeoutMs());
+            retained.setConfigurationReference(candidate.getConfigurationReference());
+        }
+
+        // Whatever was not matched was dropped from the request; orphanRemoval
+        // turns the removal into a DELETE, which the database cascades.
+        unmatched.values().forEach(target.getModelConfigurations()::remove);
+    }
+
+    /** Case-insensitive {@code provider/modelIdentifier} identity of a configuration. */
+    private String key(ModelConfiguration configuration) {
+        return configuration.getProvider().toLowerCase(Locale.ROOT) + "/"
+                + configuration.getModelIdentifier().toLowerCase(Locale.ROOT);
     }
 
     private void ensureUniqueName(String name, Long ignoreId) {

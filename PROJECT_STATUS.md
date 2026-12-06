@@ -93,9 +93,18 @@ This file is updated at every implementation milestone. It distinguishes what is
     mapped it. Single-experiment reads now go through
     `ExperimentRepository.findWithConfigurations`, which fetches the collection
     with an entity graph while the session is still open.
+  - `PUT /api/experiments/{id}` failed with a unique-constraint violation on
+    `uk_model_config_experiment_model` for any experiment whose configurations
+    had not changed: `applyFields` cleared the collection and re-added fresh
+    entities, and Hibernate flushes inserts before orphan removals. The same
+    rewrite would also have cascaded `model_runs` away through
+    `model_runs.model_configuration_id ... ON DELETE CASCADE`, silently deleting
+    run history. `ExperimentService` now reconciles by
+    `provider/modelIdentifier`: matched configurations are updated in place and
+    keep their ids, unmatched ones are removed, new ones are added.
 
 ## Test results
-- `mvn test` passes: **113 tests, 0 failures, 0 errors** (verified stable across
+- `mvn test` passes: **117 tests, 0 failures, 0 errors** (verified stable across
   consecutive runs; no Docker required).
   - `DiffAnalyzerTest` — 17
   - `ComparisonServiceTest` — 16 (scoring and every no-winner guard)
@@ -105,6 +114,7 @@ This file is updated at every implementation milestone. It distinguishes what is
   - `ProcessExecutorTest` — 14 (real child processes: timeout, cancellation,
     output cap, environment isolation, argv fidelity)
   - `RepositoryValidatorTest` — 13 (path traversal and allow-list refusals)
+  - `ExperimentServiceTest` — 4 (configuration reconciliation on update)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
