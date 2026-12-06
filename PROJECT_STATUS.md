@@ -170,6 +170,15 @@ This file is updated at every implementation milestone. It distinguishes what is
     — every run's diff and `diff_size` metric would have included a test
     report no model wrote. `fixtures/sample-repo/.gitignore` excludes
     `reports/` at the source.
+  - `GET /api/experiments/{id}/runs` returned 500 `LazyInitializationException`
+    the moment an experiment had runs: `RunController.toDetail` reads
+    `run.getExperiment().getName()` after the session has closed
+    (`open-in-view` is deliberately off) while both `@ManyToOne` associations
+    are `LAZY`. Empty lists never touched a proxy, so every integration test
+    stayed green until the first real e2e experiment queued two runs.
+    `ModelRunRepository` now declares `@EntityGraph` on
+    `findByExperimentIdOrderByIdAsc` and an overridden `findById`, so the list,
+    single-run and lifecycle reads all fetch their associations up front.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
@@ -186,12 +195,12 @@ This file is updated at every implementation milestone. It distinguishes what is
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
-- `mvn verify -Pintegration` passes: **141 tests, 0 failures, 0 errors**
-  (119 unit + 22 integration; requires Docker for Testcontainers).
-  - `ApiIntegrationTest` — 22 (real HTTP against a real PostgreSQL container:
+- `mvn verify -Pintegration` passes: **142 tests, 0 failures, 0 errors**
+  (119 unit + 23 integration; requires Docker for Testcontainers).
+  - `ApiIntegrationTest` — 23 (real HTTP against a real PostgreSQL container:
     envelope and error codes for every failure mode, allow-list refusals,
     pagination limits, report/comparison guards, export filenames, 415
-    media-type refusal, health and OpenAPI)
+    media-type refusal, run reads with runs present, health and OpenAPI)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
   (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 

@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,7 +16,30 @@ import com.modeltrial.domain.RunStatus;
 
 public interface ModelRunRepository extends JpaRepository<ModelRun, Long> {
 
+    /**
+     * Fetches runs with their experiment and configuration already loaded.
+     *
+     * <p>Run mapping (controller DTOs, comparison, reports) reads
+     * {@code run.getExperiment().getName()} and
+     * {@code run.getModelConfiguration().getDisplayName()} after the session has
+     * closed — {@code spring.jpa.open-in-view} is deliberately off, so there is
+     * no session at render time. Both associations are declared LAZY, so
+     * without this graph every non-empty result set failed with
+     * {@code LazyInitializationException} and a 500. Empty lists never touched
+     * a proxy, which is why the integration suite missed it until a real
+     * experiment had runs.</p>
+     */
+    @EntityGraph(attributePaths = {"experiment", "modelConfiguration"})
     List<ModelRun> findByExperimentIdOrderByIdAsc(Long experimentId);
+
+    /**
+     * Single-run reads map the same associations outside a session, so the
+     * graph applies here too — {@code GET /api/runs/{id}} and every lifecycle
+     * action pass through this lookup.
+     */
+    @Override
+    @EntityGraph(attributePaths = {"experiment", "modelConfiguration"})
+    Optional<ModelRun> findById(Long id);
 
     Page<ModelRun> findByExperimentId(Long experimentId, Pageable pageable);
 

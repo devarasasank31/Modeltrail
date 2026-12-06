@@ -446,6 +446,51 @@ class ApiIntegrationTest {
                 .isEqualTo(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("a run list and a single run are readable once runs exist")
+    void runReadsWithRunsExistAreOk() throws Exception {
+        // Regression: the run endpoints answered 500 LazyInitializationException
+        // the moment an experiment actually had runs. Mapping a run reads
+        // run.experiment.getName() and run.modelConfiguration.* after the
+        // session has closed (open-in-view is deliberately off), and both
+        // associations are LAZY -- so the first real e2e experiment, with two
+        // queued runs, could not list them. Empty lists never touched a proxy,
+        // which is exactly why the suite had stayed green.
+        String name = "RunReads" + System.nanoTime();
+        JsonNode created = body(post("/api/experiments", experimentJson(name)))
+                .get("data");
+        long id = created.get("id").asLong();
+        long configurationId =
+                created.get("modelConfigurations").get(0).get("id").asLong();
+
+        try {
+            ModelRun run = new ModelRun();
+            run.setExperiment(experimentRepository.findById(id).orElseThrow());
+            run.setModelConfiguration(
+                    modelConfigurationRepository.findById(configurationId).orElseThrow());
+            run.setStatus(RunStatus.PENDING);
+            run.setAttempt(1);
+            modelRunRepository.save(run);
+
+            ResponseEntity<String> list = get("/api/experiments/" + id + "/runs");
+            assertThat(list.getStatusCode()).isEqualTo(HttpStatus.OK);
+            JsonNode runs = body(list).get("data");
+            assertThat(runs.size()).isEqualTo(1);
+            assertThat(runs.get(0).get("experimentName").asText()).isEqualTo(name);
+            assertThat(runs.get(0).get("displayName").asText()).isEqualTo("Human");
+
+            ResponseEntity<String> single = get("/api/runs/" + run.getId());
+            assertThat(single.getStatusCode()).isEqualTo(HttpStatus.OK);
+            JsonNode detail = body(single).get("data");
+            assertThat(detail.get("experimentName").asText()).isEqualTo(name);
+            assertThat(detail.get("modelIdentifier").asText())
+                    .isEqualTo("human-baseline");
+            assertThat(single.getBody()).doesNotContain("Exception");
+        } finally {
+            delete("/api/experiments/" + id);
+        }
+    }
+
     // ---- comparison and reports ----
 
     @Test
