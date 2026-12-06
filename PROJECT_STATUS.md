@@ -51,8 +51,9 @@ This file is updated at every implementation milestone. It distinguishes what is
   guards, provider validation and health/OpenAPI.
 - Docker Compose stack (PostgreSQL + API, loopback-only binding, non-root
   image, health checks) and a four-job GitHub Actions workflow: unit tests,
-  integration tests, a real `docker compose up` health probe, and a frontend
-  `npm ci && npm run build` job (type-check + production bundle).
+  integration tests, a real `docker compose up` health probe — including an
+  assertion that the entrypoint prepared the fixture repository — and a
+  frontend `npm ci && npm run build` job (type-check + production bundle).
 - Runtime verification of the containerised stack: `/api/health`,
   `/api/experiments`, `/api/providers`, `/api/dashboard/stats` and `/api-docs`
   all answer 200 through the envelope, and `?status=NOT_A_STATUS` answers 400
@@ -154,6 +155,16 @@ This file is updated at every implementation milestone. It distinguishes what is
     `INTERNAL_ERROR`, blaming the server for the caller's mistake.
     `GlobalExceptionHandler` now maps `HttpMediaTypeNotSupportedException` to
     415 `UNSUPPORTED_MEDIA_TYPE`, echoing the caller's media type back.
+  - The documented quick start could not work: `fixtures/sample-repo` ships as
+    plain files (a nested `.git` cannot be committed into this repository) and
+    nothing initialised it, so creating an experiment at `/repos/sample-repo`
+    failed `RepositoryValidator`'s "not a Git repository" check. The API
+    entrypoint now prepares the fixture idempotently at container start
+    (`git init` + one baseline commit when `.git` or `HEAD` is missing), warns
+    instead of crashing on a read-only mount, and sets `safe.directory` so
+    bind-mounted repositories owned by the host user are usable from the
+    non-root container account. The non-Docker path is documented in the
+    README; CI asserts the preparation actually happened.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across

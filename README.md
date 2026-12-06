@@ -67,6 +67,11 @@ Wait for the API to report healthy:
 curl http://127.0.0.1:8080/api/health
 ```
 
+On first start the API container prepares the bundled fixture repository
+(`fixtures/sample-repo` is plain files in this repository — the container gives
+it a Git identity so `git worktree add` has something to clone from), so the
+experiment below works immediately.
+
 ```json
 {
   "success": true,
@@ -121,6 +126,14 @@ Add a **manual** model configuration, create the experiment, then use
 # PostgreSQL must be reachable; defaults are in application.yml
 export MODELTRIAL_DB_URL=jdbc:postgresql://localhost:5432/modeltrial
 export MODELTRIAL_ALLOWED_REPO_ROOTS="/absolute/path/to/your/repos"
+
+# One-time: the fixture ships as plain files (a nested .git cannot be
+# committed to this repository), and the engine needs a Git repository.
+# The Docker entrypoint does this automatically; outside Docker run it once:
+git -C fixtures/sample-repo init -q
+git -C fixtures/sample-repo add -A
+git -C fixtures/sample-repo -c user.email=fixture@modeltrial.local \
+    -c user.name="ModelTrial fixture" commit -q -m "fixture baseline"
 
 cd services/api
 mvn spring-boot:run

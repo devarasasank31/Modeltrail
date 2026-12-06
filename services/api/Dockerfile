@@ -31,6 +31,8 @@ RUN groupadd --system modeltrial \
 
 WORKDIR /app
 COPY --from=build /workspace/services/api/target/modeltrial-api-*.jar /app/app.jar
+# Entrypoint is invoked through `sh`, so no executable bit is required.
+COPY services/api/docker-entrypoint.sh /app/docker-entrypoint.sh
 
 USER modeltrial
 
@@ -45,4 +47,4 @@ HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
     CMD curl --fail --silent --show-error --max-time 4 \
         "http://127.0.0.1:${MODELTRIAL_SERVER_PORT:-8080}/api/health" >/dev/null || exit 1
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]
+ENTRYPOINT ["sh", "/app/docker-entrypoint.sh"]
