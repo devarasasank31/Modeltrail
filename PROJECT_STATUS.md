@@ -45,9 +45,12 @@ This file is updated at every implementation milestone. It distinguishes what is
 - Dashboard statistics computed from persisted data only.
 - Security configuration with documented threat model and CORS allow-list.
 - Fixture repository (`fixtures/sample-repo/`) — dependency-free, verified.
+- API integration tests: 21 end-to-end HTTP tests against a real PostgreSQL
+  container (Testcontainers, tagged `requires-docker`), covering the response
+  envelope, error codes, allow-list refusals, pagination, report and comparison
+  guards, provider validation and health/OpenAPI.
 
 ### In progress
-- API integration tests (Testcontainers, tagged `requires-docker`).
 - Docker Compose and CI.
 - Frontend application.
 
@@ -142,6 +145,12 @@ This file is updated at every implementation milestone. It distinguishes what is
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
+- `mvn verify -Pintegration` passes: **140 tests, 0 failures, 0 errors**
+  (119 unit + 21 integration; requires Docker for Testcontainers).
+  - `ApiIntegrationTest` — 21 (real HTTP against a real PostgreSQL container:
+    envelope and error codes for every failure mode, allow-list refusals,
+    pagination limits, report/comparison guards, export filenames, health and
+    OpenAPI)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
   (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 
