@@ -3,7 +3,11 @@ package com.modeltrial.experiment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
@@ -12,29 +16,36 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.modeltrial.api.ApiException;
 import com.modeltrial.domain.Experiment;
+import com.modeltrial.domain.ExperimentStatus;
 import com.modeltrial.domain.ModelConfiguration;
 import com.modeltrial.repository.ExperimentRepository;
+import com.modeltrial.repository.ModelRunRepository;
 
 /**
- * Update semantics for model configurations.
+ * Update and delete semantics for model configurations.
  *
  * <p>These are the assertions that keep a save from rewriting rows that runs
  * already point at. {@code model_configurations} is unique on
  * {@code (experiment_id, provider, model_identifier)} and
  * {@code model_runs.model_configuration_id} is {@code NOT NULL ... ON DELETE
  * CASCADE}, so "clear the collection and re-add what was submitted" both trips
- * the unique constraint and destroys run history.</p>
+ * the unique constraint and destroys run history. The delete path has the same
+ * hazard from the other direction, so it is asserted here too.</p>
  */
 @ExtendWith(MockitoExtension.class)
 class ExperimentServiceTest {
 
     @Mock
     private ExperimentRepository experimentRepository;
+
+    @Mock
+    private ModelRunRepository modelRunRepository;
 
     @Mock
     private RepositoryValidator repositoryValidator;
@@ -45,7 +56,8 @@ class ExperimentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new ExperimentService(experimentRepository, repositoryValidator);
+        service = new ExperimentService(experimentRepository, modelRunRepository,
+                repositoryValidator);
 
         existing = new Experiment();
         existing.setId(7L);
@@ -125,6 +137,31 @@ class ExperimentServiceTest {
         assertThatThrownBy(() -> service.update(7L, incoming))
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("Duplicate model configuration");
+    }
+
+    @Test
+    @DisplayName("deleting an experiment removes its runs before the experiment itself")
+    void deleteRemovesRunsBeforeTheExperiment() {
+        service.delete(7L);
+
+        // Ordering is the point: runs hold model_configuration_id NOT NULL, so
+        // removing the configuration first makes Hibernate try to null it out.
+        InOrder order = inOrder(modelRunRepository, experimentRepository);
+        order.verify(modelRunRepository).deleteByExperimentId(7L);
+        order.verify(experimentRepository).delete(existing);
+    }
+
+    @Test
+    @DisplayName("a running experiment cannot be deleted out from under its runs")
+    void deleteRefusesRunningExperiment() {
+        existing.setStatus(ExperimentStatus.RUNNING);
+
+        assertThatThrownBy(() -> service.delete(7L))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("Cancel the running experiment");
+
+        verify(modelRunRepository, never()).deleteByExperimentId(anyLong());
+        verify(experimentRepository, never()).delete(any(Experiment.class));
     }
 
     private Experiment request(String name, String title, String description,

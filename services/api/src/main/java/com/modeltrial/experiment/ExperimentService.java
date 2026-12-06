@@ -14,6 +14,7 @@ import com.modeltrial.domain.Experiment;
 import com.modeltrial.domain.ExperimentStatus;
 import com.modeltrial.domain.ModelConfiguration;
 import com.modeltrial.repository.ExperimentRepository;
+import com.modeltrial.repository.ModelRunRepository;
 
 /**
  * Creating, updating and duplicating experiments.
@@ -27,11 +28,14 @@ public class ExperimentService {
     private static final int MAX_MODEL_CONFIGURATIONS = 10;
 
     private final ExperimentRepository experimentRepository;
+    private final ModelRunRepository modelRunRepository;
     private final RepositoryValidator repositoryValidator;
 
     public ExperimentService(ExperimentRepository experimentRepository,
+                             ModelRunRepository modelRunRepository,
                              RepositoryValidator repositoryValidator) {
         this.experimentRepository = experimentRepository;
+        this.modelRunRepository = modelRunRepository;
         this.repositoryValidator = repositoryValidator;
     }
 
@@ -103,6 +107,10 @@ public class ExperimentService {
             throw ApiException.conflict(
                     "Cancel the running experiment before deleting it.");
         }
+        // Runs go first: they carry a NOT NULL FK to their configuration, and
+        // Hibernate may otherwise delete the configuration before the run and
+        // try to null that column out. See ModelRunRepository.deleteByExperimentId.
+        modelRunRepository.deleteByExperimentId(id);
         experimentRepository.delete(experiment);
     }
 

@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -50,4 +51,22 @@ public interface ModelRunRepository extends JpaRepository<ModelRun, Long> {
 
     /** Runs that never reached a terminal state; used by restart recovery. */
     List<ModelRun> findByStatusInAndCancelRequestedFalse(List<RunStatus> statuses);
+
+    /**
+     * Removes every run of an experiment in a single statement.
+     *
+     * <p>Called explicitly before the experiment itself is deleted. Each run
+     * holds a {@code NOT NULL} foreign key to its {@code ModelConfiguration},
+     * and both the configuration and the run are cascaded from the same
+     * parent — so Hibernate may delete the configuration first and then try to
+     * null out {@code model_runs.model_configuration_id}, which the schema
+     * forbids. That turned {@code DELETE /api/experiments/{id}} into a 500 for
+     * any experiment that already had runs. Removing the runs up front leaves
+     * nothing for that null-out to touch; every remaining child table already
+     * declares {@code ON DELETE CASCADE} back to these rows, so the database
+     * finishes the job.</p>
+     */
+    @Modifying
+    @Query("delete from ModelRun r where r.experiment.id = :experimentId")
+    void deleteByExperimentId(@Param("experimentId") Long experimentId);
 }

@@ -97,14 +97,22 @@ This file is updated at every implementation milestone. It distinguishes what is
     `uk_model_config_experiment_model` for any experiment whose configurations
     had not changed: `applyFields` cleared the collection and re-added fresh
     entities, and Hibernate flushes inserts before orphan removals. The same
-    rewrite would also have cascaded `model_runs` away through
-    `model_runs.model_configuration_id ... ON DELETE CASCADE`, silently deleting
-    run history. `ExperimentService` now reconciles by
+    rewrite was worse when the submitted key did differ: the orphan removal
+    deleted the old configuration and, through
+    `model_runs.model_configuration_id ... ON DELETE CASCADE`, every run
+    recorded against it. `ExperimentService` now reconciles by
     `provider/modelIdentifier`: matched configurations are updated in place and
     keep their ids, unmatched ones are removed, new ones are added.
+  - `DELETE /api/experiments/{id}` on an experiment that had runs failed with a
+    `DataIntegrityViolationException`: Hibernate cascaded the configuration
+    removal before the run removal and tried to set
+    `model_runs.model_configuration_id` to NULL, which the schema forbids. The
+    runs are now deleted explicitly first
+    (`ModelRunRepository.deleteByExperimentId`); every other child table
+    already declares `ON DELETE CASCADE`.
 
 ## Test results
-- `mvn test` passes: **117 tests, 0 failures, 0 errors** (verified stable across
+- `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
   consecutive runs; no Docker required).
   - `DiffAnalyzerTest` — 17
   - `ComparisonServiceTest` — 16 (scoring and every no-winner guard)
@@ -114,7 +122,8 @@ This file is updated at every implementation milestone. It distinguishes what is
   - `ProcessExecutorTest` — 14 (real child processes: timeout, cancellation,
     output cap, environment isolation, argv fidelity)
   - `RepositoryValidatorTest` — 13 (path traversal and allow-list refusals)
-  - `ExperimentServiceTest` — 4 (configuration reconciliation on update)
+  - `ExperimentServiceTest` — 6 (configuration reconciliation on update,
+    run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
