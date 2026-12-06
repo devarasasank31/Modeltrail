@@ -50,8 +50,9 @@ This file is updated at every implementation milestone. It distinguishes what is
   envelope, error codes, allow-list refusals, pagination, report and comparison
   guards, provider validation and health/OpenAPI.
 - Docker Compose stack (PostgreSQL + API, loopback-only binding, non-root
-  image, health checks) and a three-job GitHub Actions workflow: unit tests,
-  integration tests, and a real `docker compose up` health probe.
+  image, health checks) and a four-job GitHub Actions workflow: unit tests,
+  integration tests, a real `docker compose up` health probe, and a frontend
+  `npm ci && npm run build` job (type-check + production bundle).
 - Runtime verification of the containerised stack: `/api/health`,
   `/api/experiments`, `/api/providers`, `/api/dashboard/stats` and `/api-docs`
   all answer 200 through the envelope, and `?status=NOT_A_STATUS` answers 400

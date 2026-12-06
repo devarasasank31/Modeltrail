@@ -115,3 +115,33 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  # ---------------------------------------------------------------------------
+  # Frontend: type-check and production bundle. Independent of the API jobs so
+  # a UI-only change does not wait on (or hide behind) a Docker build.
+  # ---------------------------------------------------------------------------
+  web:
+    name: Web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: apps/web
+        # npm ci installs exactly what package-lock.json pins; a lockfile that
+        # has drifted from package.json fails here instead of in the build.
+        run: npm ci
+
+      - name: Type-check and build
+        working-directory: apps/web
+        # `npm run build` is `tsc --noEmit && vite build`, so a type error
+        # fails the job rather than shipping a broken bundle.
+        run: npm run build
