@@ -52,8 +52,12 @@ public class ReportController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "markdown", StandardCharsets.UTF_8));
+        // No charset argument on filename(): safeName is already restricted to
+        // [A-Za-z0-9._-] above, so Spring would otherwise emit a non-standard
+        // RFC 2047 `filename="=?UTF-8?Q?...?="` alongside `filename*`, and
+        // browsers disagree about which one to honour.
         headers.setContentDisposition(ContentDisposition.attachment()
-                .filename(safeName + "-report.md", StandardCharsets.UTF_8)
+                .filename(safeName + "-report.md")
                 .build());
         return ResponseEntity.ok().headers(headers)
                 .body(markdown.getBytes(StandardCharsets.UTF_8));
@@ -78,8 +82,10 @@ public class ReportController {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        // Same reasoning as the Markdown download: the name is pre-sanitised, so
+        // a plain ASCII filename is both sufficient and standards-compliant.
         headers.setContentDisposition(ContentDisposition.attachment()
-                .filename(safeName + "-report.json", StandardCharsets.UTF_8)
+                .filename(safeName + "-report.json")
                 .build());
         return ResponseEntity.ok().headers(headers).body(body);
     }

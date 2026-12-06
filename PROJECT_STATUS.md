@@ -116,6 +116,11 @@ This file is updated at every implementation milestone. It distinguishes what is
     `success`, no `error.code`, unparseable by the frontend and inconsistent
     with the documented contract. The flag is now `false` and both paths go
     through `GlobalExceptionHandler` as `MALFORMED_REQUEST`.
+  - Report export sent `Content-Disposition` with an RFC 2047 encoded word
+    (`filename="=?UTF-8?Q?…?="`) next to `filename*`, because a charset was
+    passed for a name already sanitised to `[A-Za-z0-9._-]`. Browsers disagree
+    about which form to honour; both exports now send one plain quoted
+    filename.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
