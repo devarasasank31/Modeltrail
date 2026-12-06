@@ -1,6 +1,6 @@
 # ModelTrial — Project Status
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 This file is updated at every implementation milestone. It distinguishes what is
 **fully implemented**, **partially implemented**, **not implemented** and
@@ -77,6 +77,16 @@ This file is updated at every implementation milestone. It distinguishes what is
     fallback. (Found by `ProcessExecutorTest.streamsLinesToCallback`.)
   - Mockito was self-attaching at test runtime, which JDKs are removing.
     Surefire now attaches `mockito-core` as an explicit java agent.
+  - `ExperimentRepository.search` bound a nullable `Instant` inside
+    `(:from is null or ...)`. Hibernate sends such a parameter without a usable
+    type and PostgreSQL rejects it with `could not determine data type of
+    parameter $6` — so the ordinary, unfiltered `GET /api/experiments` returned
+    500. An absent range filter is now expressed as a real, sargable bound
+    (`ExperimentRepository.lowerBound` / `upperBound`).
+  - `RunLogRepository` assembled its LIKE pattern inside the query with
+    `concat('%', :search, '%')`, which PostgreSQL evaluates as `lower(bytea)`
+    and rejects. Pattern building moved to the shared `LikePatterns.of(String)`
+    helper so the bound parameter stays a String.
 
 ## Test results
 - `mvn test` passes: **113 tests, 0 failures, 0 errors** (verified stable across

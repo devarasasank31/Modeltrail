@@ -34,6 +34,7 @@ import com.modeltrial.experiment.dto.ExperimentDtos.ExperimentSummary;
 import com.modeltrial.experiment.dto.ExperimentDtos.ModelConfigurationResponse;
 import com.modeltrial.experiment.dto.ExperimentDtos.RunSummary;
 import com.modeltrial.repository.ExperimentRepository;
+import com.modeltrial.repository.LikePatterns;
 import com.modeltrial.repository.ModelConfigurationRepository;
 import com.modeltrial.repository.ModelRunRepository;
 
@@ -86,8 +87,14 @@ public class ExperimentController {
 
         Pageable pageable = PageRequest.of(clampPage(page), clampSize(size),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
-        String needle = blankToNull(search);
-        Page<Experiment> result = experimentRepository.search(status, needle, from, to, pageable);
+        // from/to are never bound as null: an untyped null Instant is rejected
+        // by PostgreSQL, so an absent filter is expressed as a real bound that
+        // sits outside every experiment window. See ExperimentRepository.search.
+        Page<Experiment> result = experimentRepository.search(
+                status, LikePatterns.of(search),
+                ExperimentRepository.lowerBound(from),
+                ExperimentRepository.upperBound(to),
+                pageable);
         return ResponseEntity.ok(ApiResponse.ok(
                 result.map(this::toSummary).getContent(),
                 ApiResponse.PageMeta.of(result.getNumber(), result.getSize(),

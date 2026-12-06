@@ -17,6 +17,7 @@ import com.modeltrial.api.ApiException;
 import com.modeltrial.domain.LogStreamType;
 import com.modeltrial.domain.ModelRun;
 import com.modeltrial.domain.RunLog;
+import com.modeltrial.repository.LikePatterns;
 import com.modeltrial.repository.RunLogRepository;
 
 /**
@@ -146,8 +147,7 @@ public class RunLogService {
     @Transactional(readOnly = true)
     public Page<RunLog> page(Long runId, LogStreamType stream, String search,
                              int page, int size) {
-        String needle = search == null || search.isBlank() ? null : search.trim();
-        return runLogRepository.search(runId, stream, needle,
+        return runLogRepository.search(runId, stream, LikePatterns.of(search),
                 PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 500)));
     }
 
@@ -155,9 +155,8 @@ public class RunLogService {
     @Transactional(readOnly = true)
     public List<RunLog> after(Long runId, LogStreamType stream, String search,
                               long afterSeq, int limit) {
-        String needle = search == null || search.isBlank() ? null : search.trim();
-        return runLogRepository.findAfter(runId, stream, needle, afterSeq,
-                PageRequest.of(0, Math.min(Math.max(1, limit), 1000)));
+        return runLogRepository.findAfter(runId, stream, LikePatterns.of(search),
+                afterSeq, PageRequest.of(0, Math.min(Math.max(1, limit), 1000)));
     }
 
     public long count(Long runId) {
