@@ -110,6 +110,12 @@ This file is updated at every implementation milestone. It distinguishes what is
     runs are now deleted explicitly first
     (`ModelRunRepository.deleteByExperimentId`); every other child table
     already declares `ON DELETE CASCADE`.
+  - `spring.mvc.problemdetails.enabled` was `true`, so a truncated request body
+    or an unparseable query parameter (`?status=NOT_A_STATUS`) came back as a
+    Spring RFC 9457 ProblemDetail instead of the `ApiResponse` envelope — no
+    `success`, no `error.code`, unparseable by the frontend and inconsistent
+    with the documented contract. The flag is now `false` and both paths go
+    through `GlobalExceptionHandler` as `MALFORMED_REQUEST`.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
