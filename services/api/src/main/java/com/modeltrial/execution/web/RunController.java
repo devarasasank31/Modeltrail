@@ -284,7 +284,7 @@ public class RunController {
         }
         if (run.getWorktreePath() == null) {
             return ResponseEntity.ok(ApiResponse.ok(new DiffResponse(
-                    id, baseline, "", List.of(), false,
+                    id, baseline, "", loadChanges(id), false,
                     "The worktree for this run has been cleaned up. Diff statistics "
                             + "are available under 'changes'.")));
         }
@@ -292,23 +292,29 @@ public class RunController {
         java.nio.file.Path worktree = java.nio.file.Path.of(run.getWorktreePath());
         if (!java.nio.file.Files.isDirectory(worktree)) {
             return ResponseEntity.ok(ApiResponse.ok(new DiffResponse(
-                    id, baseline, "", List.of(), false,
-                    "The worktree for this run no longer exists on disk.")));
+                    id, baseline, "", loadChanges(id), false,
+                    "The worktree for this run no longer exists on disk. "
+                            + "Diff statistics are available under 'changes'.")));
         }
 
         try {
             String diff = gitWorktreeService.unifiedDiff(worktree, baseline);
-            List<ChangeDetail> changes = codeChangeRepository
-                    .findByRunIdOrderByFilePathAsc(id).stream()
-                    .map(this::toChange)
-                    .toList();
+            List<ChangeDetail> changes = loadChanges(id);
             return ResponseEntity.ok(ApiResponse.ok(new DiffResponse(
                     id, baseline, diff == null ? "" : diff, changes, true, null)));
         } catch (RuntimeException e) {
             return ResponseEntity.ok(ApiResponse.ok(new DiffResponse(
-                    id, baseline, "", List.of(), false,
+                    id, baseline, "", loadChanges(id), false,
                     "The diff could not be computed for this run.")));
         }
+    }
+
+    /** Persisted per-file change stats, available even after the worktree is gone. */
+    private List<ChangeDetail> loadChanges(Long id) {
+        return codeChangeRepository
+                .findByRunIdOrderByFilePathAsc(id).stream()
+                .map(this::toChange)
+                .toList();
     }
 
     /** Raw test output, only ever read on demand rather than in list queries. */

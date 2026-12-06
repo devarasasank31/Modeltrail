@@ -99,6 +99,19 @@ This file is updated at every implementation milestone. It distinguishes what is
   the running container. Earlier attempts on this stack showed restart
   recovery (`RUNNING` -> `FAILED "Interrupted by restart"`, retryable) working
   as designed; `POST /api/runs/{id}/retry` re-queued fresh attempts.
+- **Clean-room re-run on a freshly rebuilt stack** (`docker compose down -v` +
+  `up -d --build`, Flyway V1, fixture re-initialised to `37d8189`, clean inner
+  tree): `mvn clean verify -Pintegration` 148 green; `npm run build` green;
+  `actuator/health` UP; frontend renders with no console errors and proxies
+  `/api` correctly. Fresh experiment: fix-applied run COMPLETED 6/6 (1 file
+  +1/-1), untouched control FAILED 5/6; comparison metrics + honest no-winner
+  (both `Fewer than two runs finished successfully` and `tied` / `under 1%
+  margin` cases verified); report JSON + Markdown + dashboard + DELETE -> 204.
+- **Bug fixed this pass**: `GET /api/runs/{id}/diff` now returns persisted
+  per-file `changes` even after the worktree is cleaned up (previously empty
+  `changes` + `available:false` contradicted its own message); `available`
+  still reports whether a live unified diff can be computed (raw patch not
+  retained after cleanup).
 
 ### Not started
 - (none)
