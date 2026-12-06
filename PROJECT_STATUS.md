@@ -121,6 +121,11 @@ This file is updated at every implementation milestone. It distinguishes what is
     passed for a name already sanitised to `[A-Za-z0-9._-]`. Browsers disagree
     about which form to honour; both exports now send one plain quoted
     filename.
+  - `HealthController` required a `BuildProperties` bean, which only exists when
+    the `build-info` goal has run — so a build that skipped it failed at startup
+    and took `/api/health` down with it. It is now resolved through
+    `ObjectProvider`, and `pom.xml` runs `build-info` so the normal build
+    reports the real version.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across

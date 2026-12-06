@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +31,17 @@ public class HealthController {
 
     private final DataSource dataSource;
     private final ExecutionProperties executionProperties;
-    private final BuildProperties buildProperties;
+    private final ObjectProvider<BuildProperties> buildProperties;
 
+    /**
+     * `BuildProperties` is injected through an {@link ObjectProvider} because it
+     * only exists when the build-info goal has run. A missing version string is
+     * a cosmetic loss; a missing bean must never stop the app from starting or
+     * take the health endpoint down with it.
+     */
     public HealthController(DataSource dataSource,
                             ExecutionProperties executionProperties,
-                            BuildProperties buildProperties) {
+                            ObjectProvider<BuildProperties> buildProperties) {
         this.dataSource = dataSource;
         this.executionProperties = executionProperties;
         this.buildProperties = buildProperties;
@@ -45,11 +52,16 @@ public class HealthController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", "UP");
         body.put("timestamp", Instant.now());
-        body.put("version", buildProperties == null ? "0.1.0-SNAPSHOT" : buildProperties.getVersion());
+        body.put("version", version());
         body.put("database", databaseStatus());
         body.put("allowedRepositoryRoots", executionProperties.allowedRepositoryRoots().size());
         body.put("maxConcurrentRuns", executionProperties.maxConcurrentRuns());
         return ResponseEntity.ok(ApiResponse.ok(body));
+    }
+
+    private String version() {
+        BuildProperties properties = buildProperties.getIfAvailable();
+        return properties == null ? "0.1.0-SNAPSHOT" : properties.getVersion();
     }
 
     private String databaseStatus() {
