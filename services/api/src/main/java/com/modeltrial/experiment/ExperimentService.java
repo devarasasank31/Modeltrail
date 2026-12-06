@@ -104,8 +104,15 @@ public class ExperimentService {
         experimentRepository.delete(experiment);
     }
 
+    /**
+     * Reads one experiment, with its model configurations already loaded.
+     *
+     * <p>The configurations are fetched eagerly because callers map the entity
+     * outside any transaction: with {@code open-in-view} off, a lazy collection
+     * is unusable once this method returns.</p>
+     */
     public Experiment get(Long id) {
-        return experimentRepository.findById(id)
+        return experimentRepository.findWithConfigurations(id)
                 .orElseThrow(() -> ApiException.notFound(
                         "Experiment " + id + " does not exist."));
     }

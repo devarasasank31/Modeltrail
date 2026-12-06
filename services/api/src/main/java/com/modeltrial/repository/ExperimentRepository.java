@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -78,6 +79,20 @@ public interface ExperimentRepository extends JpaRepository<Experiment, Long> {
     static Instant upperBound(Instant to) {
         return to == null ? NO_UPPER_BOUND : to;
     }
+
+    /**
+     * Loads one experiment together with its model configurations.
+     *
+     * <p>{@code spring.jpa.open-in-view} is off, so the persistence context is
+     * closed before the controller maps the entity. Reading a lazy collection
+     * afterwards throws {@code LazyInitializationException} and turns
+     * {@code GET /api/experiments/{id}} into a 500, so every path that builds an
+     * {@code ExperimentResponse} has to fetch the collection while the session
+     * is still open.</p>
+     */
+    @EntityGraph(attributePaths = "modelConfigurations")
+    @Query("select e from Experiment e where e.id = :id")
+    Optional<Experiment> findWithConfigurations(@Param("id") Long id);
 
     @Query("select count(e) from Experiment e where e.createdAt >= :from")
     long countCreatedSince(@Param("from") Instant from);

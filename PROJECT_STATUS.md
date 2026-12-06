@@ -87,6 +87,12 @@ This file is updated at every implementation milestone. It distinguishes what is
     `concat('%', :search, '%')`, which PostgreSQL evaluates as `lower(bytea)`
     and rejects. Pattern building moved to the shared `LikePatterns.of(String)`
     helper so the bound parameter stays a String.
+  - `GET /api/experiments/{id}` threw `LazyInitializationException` and returned
+    500: `spring.jpa.open-in-view` is deliberately off, so the lazy
+    `modelConfigurations` collection was already detached when the controller
+    mapped it. Single-experiment reads now go through
+    `ExperimentRepository.findWithConfigurations`, which fetches the collection
+    with an entity graph while the session is still open.
 
 ## Test results
 - `mvn test` passes: **113 tests, 0 failures, 0 errors** (verified stable across
