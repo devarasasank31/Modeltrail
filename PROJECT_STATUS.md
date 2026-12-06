@@ -165,6 +165,11 @@ This file is updated at every implementation milestone. It distinguishes what is
     bind-mounted repositories owned by the host user are usable from the
     non-root container account. The non-Docker path is documented in the
     README; CI asserts the preparation actually happened.
+  - The fixture's validation step writes `reports/TEST-fixture.xml` into the
+    worktree, and `diffStats` stages everything so untracked files are counted
+    — every run's diff and `diff_size` metric would have included a test
+    report no model wrote. `fixtures/sample-repo/.gitignore` excludes
+    `reports/` at the source.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across

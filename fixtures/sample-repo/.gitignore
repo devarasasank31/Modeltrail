@@ -1,0 +1,7 @@
+# Written by test/run-tests.js during validation (JUnit XML).
+#
+# Ignored so a validation run never shows its own test report as part of the
+# change under review: diffStats stages everything not ignored, so without
+# this every run's diff and diff_size metric would include an artifact the
+# model never wrote.
+reports/
