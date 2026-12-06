@@ -1,311 +1,298 @@
-# ModelTrial
+<p align="center">
+  <img src="https://raw.githubusercontent.com/devarasasank31/Modeltrail/main/docs/assets/logo.svg" alt="ModelTrial" width="180" />
+</p>
 
-**Compare AI coding models on identical tasks using real execution evidence.**
+<h1 align="center">ModelTrial</h1>
 
-ModelTrial is a benchmarking platform: you describe a task against a Git
-repository, choose the models to run, and ModelTrial executes each one in an
-isolated Git worktree, runs your validation commands, and scores the result from
-what it can actually verify — test outcomes, build success, lint findings, diff
-size, duration and reported token usage.
+<p align="center">
+  <strong>Benchmark AI coding models on your codebase -- fairly, reproducibly, and without hallucination.</strong>
+</p>
 
-It never takes a model's word for it.
+<p align="center">
+  <a href="#-quick-start"><strong>Quick Start</strong></a> |
+  <a href="#-how-it-works"><strong>How It Works</strong></a> |
+  <a href="#-scoring"><strong>Scoring</strong></a> |
+  <a href="https://github.com/devarasasank31/Modeltrail/blob/main/docs/API.md"><strong>API Reference</strong></a> |
+  <a href="https://github.com/devarasasank31/Modeltrail/blob/main/docs/SECURITY.md"><strong>Security</strong></a> |
+  <a href="https://github.com/devarasasank31/Modeltrail/blob/main/docs/CONTRIBUTING.md"><strong>Contributing</strong></a>
+</p>
 
-```
-┌────────────┐   worktree    ┌──────────────┐   commands   ┌──────────────┐
-│ Experiment │ ────────────► │ Model run    │ ───────────► │ Tests/build/ │
-│ (task +    │               │ (agent CLI   │              │ lint results │
-│  repo)     │               │  or human)   │              │ + diff       │
-└────────────┘               └──────────────┘              └──────┬───────┘
-                                                                  │
-                    ┌──────────────┐      ┌──────────────┐        │
-                    │ Report       │ ◄────│ Comparison   │ ◄──────┘
-                    │ (md / json)  │      │ (weighted)   │
-                    └──────────────┘      └──────────────┘
-```
-
----
-
-## Contents
-
-- [Quick start](#quick-start)
-- [Repository layout](#repository-layout)
-- [How a benchmark runs](#how-a-benchmark-runs)
-- [Scoring](#scoring)
-- [Configuration](#configuration)
-- [Tests](#tests)
-- [Documentation](#documentation)
-- [Security](#security)
-- [License](#license)
+<p align="center">
+  <img src="https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white" alt="Java 21" />
+  <img src="https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?logo=springboot&logoColor=white" alt="Spring Boot 3.5" />
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18" />
+  <img src="https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose" />
+  <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT License" />
+  <img src="https://github.com/devarasasank31/Modeltrail/actions/workflows/ci.yml/badge.svg" alt="CI Status" />
+</p>
 
 ---
 
-## Quick start
+## Why ModelTrial?
+
+| Problem | ModelTrial's Answer |
+|---------|---------------------|
+| "Model X says it's better" | Run both on your repo, same task, same commit -- compare real evidence |
+| Benchmarks that don't run code | Every metric comes from actual test/build/lint execution in isolated worktrees |
+| Black-box scoring | Transparent formula (40/20/20/10/10), honest "no winner" when evidence is thin |
+| Vendor lock-in | Bring your own provider -- OpenAI-compatible, OpenCode, or manual (human) |
+| Flaky CI | Shell-free execution, timeouts, output caps, tree-kill -- deterministic by design |
+
+> **No paid API key required.** The manual provider lets you (or a colleague) act as the baseline -- zero cost, zero setup.
+
+---
+
+## What You Get
+
+| Feature | Description |
+|---------|-------------|
+| Isolated worktrees | Each model starts from the exact same commit -- no cross-contamination |
+| Real execution | Your test/build/lint commands run for real -- JUnit, Maven, Gradle, Jest all parsed |
+| Live streaming logs | SSE endpoint -- watch commands execute in real time from the UI |
+| Per-file diff stats | Insertions, deletions, file categories -- even after the worktree is gone |
+| Honest comparison | No winner declared unless >=2 completed runs, >=3 comparable metrics, >=1% margin |
+| Exportable reports | JSON + Markdown -- shareable, versionable, CI-friendly |
+| Dashboard | Aggregate stats across all experiments -- top models, pass rates, durations |
+
+---
+
+## Architecture at a Glance
+
+`
++-----------------+     +------------------+     +-----------------+
+|  Experiment     |---->|  Per-model Run   |---->|  Validation     |
+|  (task + repo)  |     |  (isolated       |     |  (test/build/   |
++-----------------+     |   worktree)      |     |   lint)         |
+                        +------------------+     +--------+--------+
+                                                         |
+                        +-----------------+     +--------v--------+
+                        |   Report        |<----|  Comparison     |
+                        |  (md/json)      |     |  (weighted)     |
+                        +-----------------+     +-----------------+
+`
+
+Stack: React 18 + TypeScript (strict) + Vite | Spring Boot 3.5 + Java 21 | PostgreSQL 16 | Docker Compose
+
+---
+
+## Quick Start (2 minutes)
 
 ### Prerequisites
+- Docker + Compose >= 24
+- Node.js >= 20 (for frontend dev)
+- Java 21 / Maven 3.9 only if running API outside Docker
 
-| Tool | Version | Notes |
-|------|---------|-------|
-| Docker + Compose | 24+ | Runs PostgreSQL and the API |
-| Node.js | 20+ | Frontend dev server and build |
-| Java | 21 | Only if you run the API outside Docker |
-| Maven | 3.9+ | Only if you run the API outside Docker |
+> **Zero paid API keys needed** -- the manual provider works out of the box.
 
-No paid AI API key is required to run the test suite or to try the platform —
-the bundled **manual** provider records a human baseline, and every test in this
-repository runs without network access beyond package repositories.
-
-### 1. Start the backend
-
-```bash
-cp .env.example .env          # local defaults; .env is git-ignored
+### 1. Start the stack
+`ash
+git clone https://github.com/devarasasank31/Modeltrail.git
+cd Modeltrail
+cp .env.example .env          # .env is git-ignored
 docker compose up --build
-```
+`
 
-Wait for the API to report healthy:
-
-```bash
+Wait for health check:
+`ash
 curl http://127.0.0.1:8080/api/health
-```
+# {"success":true,"data":{"status":"UP","version":"0.1.0-SNAPSHOT",...}}
+`
 
-On first start the API container prepares the bundled fixture repository
-(`fixtures/sample-repo` is plain files in this repository — the container gives
-it a Git identity so `git worktree add` has something to clone from), so the
-experiment below works immediately.
-
-```json
-{
-  "success": true,
-  "data": {
-    "status": "UP",
-    "version": "0.1.0-SNAPSHOT",
-    "database": "UP",
-    "allowedRepositoryRoots": 1,
-    "maxConcurrentRuns": 2
-  }
-}
-```
-
-The API binds to **loopback only** (`127.0.0.1:8080`) by default, because this
-release has no authentication. See [docs/SECURITY.md](docs/SECURITY.md).
-
-### 2. Start the frontend
-
-```bash
+### 2. Start the frontend (separate terminal)
+`ash
 cd apps/web
 npm install
 npm run dev
-```
+`
+Open http://localhost:5173 -- the Vite dev server proxies /api to the backend.
 
-Open <http://localhost:5173>. In development the Vite server proxies `/api` to
-the backend, so the browser only ever talks to one origin.
+### 3. Run your first benchmark
+The repo includes a ready-to-run fixture (fixtures/sample-repo) with a seeded bug.
 
-### 3. Create your first experiment
-
-The repository ships a dependency-free fixture project at `fixtures/sample-repo`
-with a deliberately seeded bug, so you can see a full run — including a failing
-test suite — without touching your own code.
-
-| Field | Value |
-|-------|-------|
-| Repository path | `/repos/sample-repo` |
-| Test command | `node test/run-tests.js` |
-| Build command | `node build.js` |
-| Lint command | `node lint.js` |
-| Base branch | `HEAD` |
-
-> Inside the container `./fixtures` is mounted at `/repos`, so
-> `MODELTRIAL_ALLOWED_REPO_ROOTS=/repos`. Paths outside the allow-list are
-> refused by the API.
-
-Add a **manual** model configuration, create the experiment, then use
-**Launch runs**. The run detail page streams logs live as commands execute.
-
-### Running without Docker
-
-```bash
-# PostgreSQL must be reachable; defaults are in application.yml
-export MODELTRIAL_DB_URL=jdbc:postgresql://localhost:5432/modeltrial
-export MODELTRIAL_ALLOWED_REPO_ROOTS="/absolute/path/to/your/repos"
-
-# One-time: the fixture ships as plain files (a nested .git cannot be
-# committed to this repository), and the engine needs a Git repository.
-# The Docker entrypoint does this automatically; outside Docker run it once:
-git -C fixtures/sample-repo init -q
-git -C fixtures/sample-repo add -A
-git -C fixtures/sample-repo -c user.email=fixture@modeltrial.local \
-    -c user.name="ModelTrial fixture" commit -q -m "fixture baseline"
-
-cd services/api
-mvn spring-boot:run
-```
+1. Click **New Experiment**
+2. Fill in:
+   | Field | Value |
+   |-------|-------|
+   | Repository path | /repos/sample-repo |
+   | Test command | node test/run-tests.js |
+   | Build command | node build.js |
+   | Lint command | node lint.js |
+3. Add a Manual model configuration (name it "Human")
+4. Launch runs -> watch logs stream live
+5. Edit the code in the run's worktree, click Mark complete
+6. View Comparison -> Report -> Export Markdown
 
 ---
 
-## Repository layout
+## How It Works
 
-```
-Modeltrail/
-├── apps/web/                  React + TypeScript + Vite frontend
-│   └── src/
-│       ├── api/               Typed client mirroring the Java DTOs
-│       ├── components/        App shell and shared UI primitives
-│       ├── pages/             Dashboard, wizard, runs, comparison, reports
-│       ├── format.ts          Duration/date/number formatting
-│       └── theme.ts           Light/dark theme hook
-├── services/api/              Spring Boot backend
-│   ├── src/main/java/com/modeltrial/
-│   │   ├── api/               Response envelope, errors, health
-│   │   ├── config/            Execution properties, security, OpenAPI
-│   │   ├── domain/            JPA entities and enums
-│   │   ├── experiment/        Experiment API and path validation
-│   │   ├── execution/         Process execution, worktrees, orchestration
-│   │   ├── evaluation/        Test parsing and diff analysis
-│   │   ├── provider/          Manual / OpenAI-compatible / OpenCode adapters
-│   │   ├── comparison/        Scoring and winner guards
-│   │   ├── report/            JSON and Markdown export
-│   │   └── dashboard/         Aggregate statistics
-│   └── src/test/java/         Unit tests (no Docker required)
-├── fixtures/sample-repo/      Dependency-free fixture with a seeded bug
-├── docker-compose.yml         PostgreSQL + API
-└── docs/                      Architecture, API, security and methodology
-```
-
----
-
-## How a benchmark runs
-
-1. **Validate the repository path.** It must be absolute, exist, be a Git
-   repository, and resolve inside an allow-listed root. Traversal with `..` and
-   sibling directories sharing a name prefix are both refused.
-2. **Create an isolated worktree.** `git worktree add --detach <dir> <commit>`
-   gives every model an identical starting point without creating or moving a
-   branch in your repository.
-3. **Execute the model.** An automated provider drives a local agent CLI inside
-   that worktree; the manual provider waits for a human to finish and mark the
-   run complete.
-4. **Run validation.** Test, build, lint and custom commands run through a
-   shell-free executor: arguments are passed as an argv array, so shell
-   metacharacters in a command are data, never instructions.
-5. **Collect evidence.** Test output is parsed (JUnit XML, Maven, Gradle, Jest),
-   the diff is analysed per file and per category, and metrics are recorded with
-   their evidence source.
-6. **Clean up.** The worktree is removed after the run unless you disable
-   cleanup, so diffs stay viewable.
+1. Validate the repository path -- must be absolute, exist, be a Git repository, and resolve inside an allow-listed root. Traversal with .. and sibling directories sharing a name prefix are both refused.
+2. Create an isolated worktree -- git worktree add --detach <dir> <commit> gives every model an identical starting point without creating or moving a branch in your repository.
+3. Execute the model -- an automated provider drives a local agent CLI inside that worktree; the manual provider waits for a human to finish and mark the run complete.
+4. Run validation -- test, build, lint and custom commands run through a shell-free executor: arguments are passed as an argv array, so shell metacharacters in a command are data, never instructions.
+5. Collect evidence -- test output is parsed (JUnit XML, Maven, Gradle, Jest), the diff is analysed per file and per category, and metrics are recorded with their evidence source.
+6. Clean up -- the worktree is removed after the run unless you disable cleanup, so diffs stay viewable.
 
 Every step is logged line by line and streamable over Server-Sent Events.
 
 ---
 
-## Scoring
+## Scoring -- Correctness First
 
-The composite score is a weighted sum. Correctness dominates — a run that did
-not pass its tests cannot outrank one that did, however small its diff.
+| Component | Weight | What it measures |
+|-----------|-------:|------------------|
+| Tests pass | 40% | Test pass rate (parsed from JUnit/Maven/Gradle/Jest) |
+| Build passes | 20% | Exit code 0 + lint success |
+| Completion | 20% | Run reached COMPLETED (not FAILED/TIMED_OUT) |
+| Lint clean | 10% | Finding count (lower is better) |
+| Efficiency | 10% | Files/lines changed (lower is better) |
 
-| Component | Weight |
-|-----------|--------:|
-| Tests pass | 40% |
-| Build passes | 20% |
-| Completion | 20% |
-| Lint clean | 10% |
-| Efficiency | 10% |
+No winner declared when:
+- Fewer than 2 runs completed
+- Fewer than 3 metrics comparable
+- Top-2 margin < 1%
+- Top-2 tied
 
-**ModelTrial refuses to name a winner** when:
-
-- fewer than two runs completed,
-- fewer than three metrics are comparable across the candidates,
-- the top two scores are within a 1% margin, or
-- the top two are tied.
-
-When that happens the report says so and explains why, rather than inventing a
-ranking. Metrics missing from any run are excluded from that comparison and
-displayed as *Not available* — never as zero.
-
-Full details: [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md).
+> The report explains why -- never invents a ranking.
 
 ---
 
-## Configuration
+## Security by Default
 
-All settings are environment variables read by the API. The complete list with
-defaults lives in [.env.example](.env.example) and
-`services/api/src/main/resources/application.yml`.
+| Mitigation | Implementation |
+|------------|----------------|
+| No auth in MVP | API binds to 127.0.0.1 only -- never exposed to network |
+| Path traversal | Repo path resolved & normalised; must sit inside allow-listed root |
+| Shell injection | Commands run via ProcessBuilder argv -- no shell, no metacharacter expansion |
+| Env leakage | Child process gets cleared env + explicit allow-list only |
+| Resource limits | Per-command timeout, output cap, tree-kill on expiry |
+| Credential handling | Resolved server-side at execution time -- never logged, returned, or persisted |
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `MODELTRIAL_BIND_ADDRESS` | `127.0.0.1` | Interface the API binds to |
-| `MODELTRIAL_SERVER_PORT` | `8080` | API port |
-| `MODELTRIAL_ALLOWED_REPO_ROOTS` | *(empty)* | Comma-separated roots the engine may touch |
-| `MODELTRIAL_WORK_ROOT` | `./.modeltrial/worktrees` | Where worktrees are created (compose sets `/work`) |
-| `MODELTRIAL_MAX_CONCURRENT_RUNS` | `2` | Parallel run cap |
-| `MODELTRIAL_DEFAULT_TIMEOUT_MS` | `900000` | Default per-run timeout |
-| `MODELTRIAL_MAX_OUTPUT_BYTES` | `5242880` | Captured output cap per command |
-| `MODELTRIAL_CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed browser origins (never `*`) |
-| `MODELTRIAL_OPENCODE_EXECUTABLE` | `opencode` | Path to the OpenCode CLI |
+Read docs/SECURITY.md before pointing this at anything you care about.
 
-**Never put a credential in `.env.example`** — it is committed. Store credential
-*names* in experiment configuration and export the values on the server.
+---
+
+## Providers
+
+| Provider | Type | Code changes | Tokens | Cost | Live output |
+|----------|------|:------------:|:------:|:----:|:-----------:|
+| Manual | Human | Yes | No | No | Yes |
+| OpenAI-compatible | Automated | Yes | Yes | Yes | Yes |
+| OpenCode | Automated | Yes | No | No | Yes |
+
+Add your own by implementing ModelProvider -- the interface is tiny.
+
+---
+
+## Repository Layout
+
+`
+Modeltrail/
+apps/web/                 # React + TS + Vite frontend
+  src/
+    api/              # Typed client (mirrors Java DTOs)
+    components/       # App shell, UI primitives, theme
+    pages/            # Dashboard, wizard, runs, comparison, reports
+    format.ts         # Duration/date/number formatting
+services/api/             # Spring Boot 3.5 backend
+  src/main/java/com/modeltrial/
+    api/              # Envelope, errors, health
+    config/           # Properties, security, OpenAPI
+    domain/           # JPA entities & enums
+    experiment/       # Experiment API, path validation
+    execution/        # Process exec, worktrees, orchestration
+    evaluation/       # Test parsing, diff analysis
+    provider/         # Manual / OpenAI / OpenCode adapters
+    comparison/       # Scoring, winner guards
+    report/           # JSON + Markdown export
+    dashboard/        # Aggregate statistics
+fixtures/sample-repo/     # Zero-dep fixture with seeded bug
+docker-compose.yml        # PostgreSQL + API
+docs/                     # Architecture, API, Security, Methodology
+`
 
 ---
 
 ## Tests
 
-```bash
-# Unit tests — no Docker, no AI API, no network beyond Maven Central
+`ash
+# Unit -- no Docker, no AI API, no network beyond Maven Central
 cd services/api
 mvn test "-DskipTests=false" "-Dmaven.test.skip=false"
 
-# Integration tests — require a running Docker daemon
+# Integration -- requires Docker daemon
 mvn verify -Pintegration "-DskipTests=false" "-Dmaven.test.skip=false"
 
-# Frontend type-check and production build
+# Frontend type-check + production build
 cd apps/web
 npm run build
-```
+`
 
-The unit suite covers the security boundaries (path validation, shell-free
-execution), the execution engine against real Git repositories and real child
-processes, test-output parsing, diff analysis and every winner guard in the
-comparison engine.
+> Flags are explicit so tests can never be silently skipped.
 
-> The explicit `-DskipTests=false` flags are deliberate: they defeat an
-> inherited `-DskipTests` so tests can never be silently skipped.
+Coverage includes:
+- Security boundaries (path validation, shell-free execution)
+- Execution engine vs real Git repos & real child processes
+- Test-output parsing (JUnit, Maven, Gradle, Jest)
+- Diff analysis & every winner guard in the comparison engine
 
 ---
 
 ## Documentation
 
-| Document | Contents |
-|----------|----------|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, design decisions |
-| [docs/API.md](docs/API.md) | REST endpoints, envelope, errors, SSE |
-| [docs/SECURITY.md](docs/SECURITY.md) | Threat model and mitigations |
-| [docs/EXECUTION_ENGINE.md](docs/EXECUTION_ENGINE.md) | Worktrees, process execution, isolation |
-| [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md) | Metrics, scoring, winner rules |
-| [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) | Development workflow and conventions |
-| [PROJECT_STATUS.md](PROJECT_STATUS.md) | What is done, partial, and known issues |
+| Doc | What's inside |
+|-----|---------------|
+| ARCHITECTURE.md | Components, data flow, design decisions |
+| API.md | Every endpoint, envelope, error codes, SSE |
+| SECURITY.md | Threat model, mitigations, deployment guidance |
+| EXECUTION_ENGINE.md | Worktrees, process execution, isolation |
+| BENCHMARK_METHODOLOGY.md | Metrics, scoring formula, winner rules |
+| CONTRIBUTING.md | Workflow, conventions, commit style |
+| PROJECT_STATUS.md | Live status: done, partial, known issues |
 
 ---
 
-## Security
+## Configuration
 
-ModelTrial executes code. That is the point of a benchmark, and it is the risk.
+All settings via environment variables -- see .env.example for the complete list.
 
-- The API **binds to loopback** by default and has **no authentication** in this
-  release. Do not expose it to a network.
-- Repositories are restricted to an **allow-listed root**, resolved and
-  normalised before use.
-- Commands run **without a shell**, with a cleared environment and an explicit
-  variable allow-list, a timeout, an output cap and tree-kill on expiry.
-- Worktrees live under a dedicated work root; cleanup refuses any path outside
-  it.
-- Credentials are resolved **server-side only** and are never returned, logged
-  or persisted.
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| MODELTRIAL_BIND_ADDRESS | 127.0.0.1 | API bind interface |
+| MODELTRIAL_SERVER_PORT | 8080 | API port |
+| MODELTRIAL_ALLOWED_REPO_ROOTS | (empty) | Comma-separated roots engine may touch |
+| MODELTRIAL_WORK_ROOT | ./.modeltrial/worktrees | Worktree parent directory |
+| MODELTRIAL_MAX_CONCURRENT_RUNS | 2 | Parallel run limit |
+| MODELTRIAL_DEFAULT_TIMEOUT_MS | 900000 | Per-run timeout |
+| MODELTRIAL_MAX_OUTPUT_BYTES | 5242880 | Output capture cap |
+| MODELTRIAL_CORS_ORIGINS | http://localhost:5173,http://127.0.0.1:5173 | Browser origins (never *) |
 
-Read [docs/SECURITY.md](docs/SECURITY.md) before running this against anything
-you care about.
+> Never put real credentials in .env.example -- it's committed. Store credential names in experiment config; export values on the server.
+
+---
+
+## Contributing
+
+1. Fork -> branch -> conventional commits (feat:, fix:, docs:, etc.)
+2. mvn verify -Pintegration + npm run build must pass
+3. Update PROJECT_STATUS.md with what changed
+4. Open PR -- CI runs unit, integration, Docker stack, and web build
+
+See CONTRIBUTING.md for details.
 
 ---
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT -- see LICENSE.
+
+---
+
+<p align="center">
+  <strong>Built for developers who want evidence, not claims.</strong><br />
+  <a href="https://github.com/devarasasank31/Modeltrail/issues">Report a bug</a> |
+  <a href="https://github.com/devarasasank31/Modeltrail/discussions">Start a discussion</a> |
+  <a href="https://github.com/devarasasank31/Modeltrail/blob/main/docs/CONTRIBUTING.md">Contribute</a>
+</p>
