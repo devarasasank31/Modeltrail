@@ -51,7 +51,7 @@ This file is updated at every implementation milestone. It distinguishes what is
   guards, provider validation and health/OpenAPI.
 
 ### In progress
-- Docker Compose and CI.
+- CI workflow.
 - Frontend application.
 
 ### Not started

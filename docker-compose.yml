@@ -1,0 +1,95 @@
+# ModelTrial — local development stack.
+#
+#   cp .env.example .env      # then edit the values
+#   docker compose up --build
+#
+# Services:
+#   db   PostgreSQL (internal only; no host port is published)
+#   api  Spring Boot backend + execution engine, http://localhost:8080
+#
+# The web frontend is a separate Vite dev server (apps/web) and is not part of
+# this file; run it with `npm run dev` from apps/web.
+
+name: modeltrial
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${MODELTRIAL_DB_NAME:-modeltrial}
+      POSTGRES_USER: ${MODELTRIAL_DB_USER:-modeltrial}
+      # Local-development default only. Change it for anything that is not a
+      # throwaway machine: it is read from .env, which is never committed.
+      POSTGRES_PASSWORD: ${MODELTRIAL_DB_PASSWORD:-modeltrial}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    # Not published to the host on purpose: only the api service should reach
+    # the database. Uncomment if you need a local psql client.
+    # ports:
+    #   - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MODELTRIAL_DB_URL: jdbc:postgresql://db:5432/${MODELTRIAL_DB_NAME:-modeltrial}
+      MODELTRIAL_DB_USER: ${MODELTRIAL_DB_USER:-modeltrial}
+      MODELTRIAL_DB_PASSWORD: ${MODELTRIAL_DB_PASSWORD:-modeltrial}
+      MODELTRIAL_DB_POOL_SIZE: ${MODELTRIAL_DB_POOL_SIZE:-10}
+
+      # The execution engine may only touch paths inside this directory, which
+      # is the mounted ./fixtures tree. Anything else is refused.
+      MODELTRIAL_ALLOWED_REPO_ROOTS: /repos
+      MODELTRIAL_WORK_ROOT: /work
+      MODELTRIAL_CLEANUP_WORKTREES: ${MODELTRIAL_CLEANUP_WORKTREES:-true}
+
+      MODELTRIAL_MAX_CONCURRENT_RUNS: ${MODELTRIAL_MAX_CONCURRENT_RUNS:-2}
+      MODELTRIAL_DEFAULT_TIMEOUT_MS: ${MODELTRIAL_DEFAULT_TIMEOUT_MS:-900000}
+      MODELTRIAL_VALIDATION_TIMEOUT_MS: ${MODELTRIAL_VALIDATION_TIMEOUT_MS:-600000}
+      MODELTRIAL_MAX_OUTPUT_BYTES: ${MODELTRIAL_MAX_OUTPUT_BYTES:-5242880}
+      MODELTRIAL_MAX_LOG_LINES: ${MODELTRIAL_MAX_LOG_LINES:-20000}
+
+      # Origins the browser dev server is served from. Never "*".
+      MODELTRIAL_CORS_ORIGINS: ${MODELTRIAL_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+
+      # Optional: point at a host-installed opencode binary. Left unset, the
+      # provider validates against the `opencode` name inside the container and
+      # reports a clear error if it is not present.
+      MODELTRIAL_OPENCODE_EXECUTABLE: ${MODELTRIAL_OPENCODE_EXECUTABLE:-opencode}
+    ports:
+      - "${MODELTRIAL_BIND_ADDRESS:-127.0.0.1}:${MODELTRIAL_SERVER_PORT:-8080}:8080"
+    volumes:
+      # Worktrees are created here; they are owned by the container user.
+      - work:/work
+      # Repositories are mounted read-write because `git worktree add` writes
+      # metadata into <repo>/.git/worktrees/. Read-write is required.
+      - ./fixtures:/repos:rw
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - --max-time
+        - "4"
+        - http://127.0.0.1:8080/api/health
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  work:
