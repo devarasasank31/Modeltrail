@@ -75,7 +75,30 @@ This file is updated at every implementation milestone. It distinguishes what is
   error codes against `GlobalExceptionHandler`.
 
 ### In progress
-- End-to-end verification against a real fixture experiment.
+- (none)
+
+### Verified end-to-end
+- **CI green**: GitHub Actions run 47659787473 on commit `0dba970` — all four
+  jobs success (`API unit tests`, `API integration tests`,
+  `Docker stack health check`, `Web build`). Root cause of the previously
+  failing pipeline (all 12 runs, `Tests run: 124, Failures: 1, Errors: 12` in
+  `ProcessExecutorTest`, `NullPointerException` at `ProcessExecutor.run:95` on
+  Linux) found, fixed, and confirmed on the Linux runner.
+- **Real fixture experiment on the live Docker stack** (manual provider, no
+  paid AI): bundled `fixtures/sample-repo` (baseline `37d8189`), seeded
+  `add()` bug. Applying `Number(a) + Number(b)` in the run's isolated worktree
+  -> run **COMPLETED, 6/6 tests** (pass rate 1.0, build passed, lint clean
+  enough to report, 1 file changed, +1/-1, result commit); untouched control
+  -> run **FAILED "Tests failed", 5/6** (seeded bug `add('2','3')==='23'`,
+  build passed). Comparison metrics computed from real evidence; honest
+  no-winner verdict (`Fewer than two runs finished successfully`) because the
+  control run did not complete. Report JSON + Markdown export, dashboard
+  stats, and `DELETE /api/experiments/{id}` -> 204 all verified. The same
+  experiment also exposed (before the fix) and then confirmed (after
+  rebuilding the image) the Linux `ProcessExecutor` null-environment bug in
+  the running container. Earlier attempts on this stack showed restart
+  recovery (`RUNNING` -> `FAILED "Interrupted by restart"`, retryable) working
+  as designed; `POST /api/runs/{id}/retry` re-queued fresh attempts.
 
 ### Not started
 - (none)
