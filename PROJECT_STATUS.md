@@ -188,6 +188,16 @@ This file is updated at every implementation milestone. It distinguishes what is
     active), and a scheduler that refuses the run marks it failed after the
     commit. Pinned by `RunServiceTest`, which drives the commit hooks
     directly and asserts nothing was submitted before them.
+  - Manual runs deleted their own worktree while waiting for the operator:
+    `RunOrchestrator.execute`'s `finally` removed the worktree on *every*
+    exit path, including the one that hands control to the human — so the
+    tree the operator was told to edit ("Worktree: /work/run-1") vanished
+    seconds later and marking the run complete always failed with "the
+    worktree ... is missing". The waiting path now hands off instead of
+    cleaning up (worktree and SSE listeners survive; validation's own
+    `finally` removes the tree once the run is terminal), pinned by
+    `RunOrchestratorManualHandoffTest`, which fails against the pre-fix
+    code.
 
 ## Test results
 - `mvn test` passes: **119 tests, 0 failures, 0 errors** (verified stable across
@@ -204,14 +214,17 @@ This file is updated at every implementation milestone. It distinguishes what is
     run-before-experiment ordering on delete)
   - `OpenAiCompatibleProviderTest` — 7
   - `OpenCodeProviderEventParsingTest` — 4
-- `mvn verify -Pintegration` passes: **145 tests, 0 failures, 0 errors**
-  (122 unit + 23 integration; requires Docker for Testcontainers).
+- `mvn verify -Pintegration` passes: **147 tests, 0 failures, 0 errors**
+  (124 unit + 23 integration; requires Docker for Testcontainers).
   - `ApiIntegrationTest` — 23 (real HTTP against a real PostgreSQL container:
     envelope and error codes for every failure mode, allow-list refusals,
     pagination limits, report/comparison guards, export filenames, 415
     media-type refusal, run reads with runs present, health and OpenAPI)
   - `RunServiceTest` — 3 (launch/retry submission is deferred to after the
     transaction commits, a refused submission fails the run)
+  - `RunOrchestratorManualHandoffTest` — 2 (a run waiting for its operator
+    keeps its worktree and log listeners; terminal runs still clean up —
+    verified to fail against the pre-fix code)
 - Fixture verified by direct execution: tests exit 1 on the seeded bug
   (6 tests, 1 failure), build exits 0, lint exits 0 with 2 warnings.
 

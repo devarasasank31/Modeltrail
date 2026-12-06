@@ -128,6 +128,7 @@ public class RunOrchestrator {
 
         Path worktree = null;
         Path repository = null;
+        boolean handOffToOperator = false;
         try {
             // ---- PREPARING -------------------------------------------------
             transition(run, RunStatus.PREPARING, "Preparing isolated worktree");
@@ -177,6 +178,14 @@ public class RunOrchestrator {
                 runRepository.save(run);
                 logService.append(run, LogStreamType.SYSTEM,
                         "Manual run is waiting. Mark it complete to start validation.");
+                // From here the worktree belongs to the operator: they have to
+                // edit it, and executeManualValidation reads it back later.
+                // Cleaning up below -- as every other exit path does -- deleted
+                // the very tree the operator was told to work in, so marking
+                // the run complete always failed with "the worktree ... is
+                // missing". Hand off instead; executeManualValidation's own
+                // finally removes it once the run reaches a terminal state.
+                handOffToOperator = true;
                 return;
             }
             if (!result.isSuccess()) {
@@ -237,8 +246,13 @@ public class RunOrchestrator {
             log.error("run {} failed unexpectedly", runId, e);
             fail(run, "An unexpected error occurred while executing this run.");
         } finally {
-            cleanupQuietly(repository, worktree);
-            logService.forget(runId);
+            // A run handed to the operator keeps its worktree and its log
+            // listeners: the wait is not terminal, and the live view stays
+            // attached until validation finishes.
+            if (!handOffToOperator) {
+                cleanupQuietly(repository, worktree);
+                logService.forget(runId);
+            }
         }
     }
 
